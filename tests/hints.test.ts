@@ -100,6 +100,24 @@ describe("the message pane's hint", () => {
 		expect(line({ isDeleted: true })).not.toContain("f forward");
 	});
 
+	test("inline emoji completion owns the composer and edit hints while open", () => {
+		const composerEmoji: AppState = {
+			...stateWith(message()),
+			focus: "composer",
+			draft: "hey :fi",
+		};
+		const editEmoji: AppState = {
+			...stateWith(message({ isOutgoing: true, authorId: SELF_AUTHOR_ID })),
+			prompt: { kind: "edit", targetId: `${CONVERSATION}:1000`, draft: "hey :fi", pick: 0 },
+		};
+
+		expect(hintsFor(composerEmoji, false)).toBe("↑/↓ pick · tab/⏎ insert · esc dismiss");
+		expect(hintsFor(editEmoji, false)).toBe("↑/↓ pick · tab/⏎ insert · esc dismiss");
+		expect(hintsFor({ ...composerEmoji, emoji: { pick: 0, dismissedAt: 4 } }, false)).not.toContain(
+			"insert",
+		);
+	});
+
 	test("a prompt owns the line while it is open", () => {
 		const hint = (kind: "reaction" | "edit" | "delete" | "forward" | "attach" | "open"): string =>
 			hintsFor(

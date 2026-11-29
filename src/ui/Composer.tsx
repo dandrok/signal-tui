@@ -1,11 +1,18 @@
 import { Box, Text } from "ink";
 import { displayLine } from "../domain/display";
+import type { EmojiEntry } from "../domain/emoji-catalog";
 import type { Clock } from "../domain/format";
 import { truncate } from "../domain/format";
 import { quoteBlockFor } from "../domain/rows";
 import { type TextSelection, textBuffer } from "../domain/text-edit";
 import type { Message } from "../domain/types";
+import { EmojiStrip } from "./EmojiStrip";
 import { InputLine } from "./InputLine";
+
+export interface ComposerEmoji {
+	readonly suggestions: readonly EmojiEntry[];
+	readonly picked: number;
+}
 
 export interface ComposerProps {
 	readonly draft: string;
@@ -18,6 +25,8 @@ export interface ComposerProps {
 	readonly clock?: Clock;
 	/** Who is writing in this thread, or null. Fills the empty row, and nothing else. */
 	readonly typing?: string | null;
+	/** Active inline `:<emoji>` completions shown below the input row. */
+	readonly emoji?: ComposerEmoji | undefined;
 }
 
 /** Frame plus one typing line. Fixed so the pane stack above it never jumps. */
@@ -25,6 +34,11 @@ export const COMPOSER_HEIGHT = 3;
 
 /** One more row while a reply is being written: the quoted block sits above the prompt. */
 export const REPLYING_COMPOSER_HEIGHT = COMPOSER_HEIGHT + 1;
+
+/** Total rendered height of the composer for its active decorations. */
+export function composerHeightFor(hasReply: boolean, hasEmoji: boolean): number {
+	return COMPOSER_HEIGHT + (hasReply ? 1 : 0) + (hasEmoji ? 1 : 0);
+}
 
 /** `› ` prompt, the block cursor, and reserved typing cell width. */
 const PROMPT_CELLS = 2;
@@ -54,6 +68,7 @@ export function Composer({
 	replyTo,
 	clock,
 	typing = null,
+	emoji,
 }: ComposerProps) {
 	const empty = draft.length === 0;
 	const inner = Math.max(8, width - 4);
@@ -78,7 +93,7 @@ export function Composer({
 			borderStyle="round"
 			borderColor={isFocused ? "green" : "gray"}
 			paddingX={1}
-			height={quote === undefined ? COMPOSER_HEIGHT : REPLYING_COMPOSER_HEIGHT}
+			height={composerHeightFor(quote !== undefined, emoji !== undefined)}
 		>
 			{quote === undefined ? null : <Text dimColor>{quote.text}</Text>}
 			<Box>
@@ -99,6 +114,9 @@ export function Composer({
 					<Text dimColor>i to write</Text>
 				) : null}
 			</Box>
+			{emoji === undefined ? null : (
+				<EmojiStrip suggestions={emoji.suggestions} picked={emoji.picked} maxCells={inner} />
+			)}
 		</Box>
 	);
 }

@@ -1,3 +1,5 @@
+import { openPrompt } from "./open-prompt";
+import { reduceEmoji } from "./reduce-emoji";
 import {
 	applyMessagesLoaded,
 	applyOlderLoaded,
@@ -11,7 +13,6 @@ import {
 	cancelPrompt,
 	changePrompt,
 	movePrompt,
-	openPrompt,
 	submitPrompt,
 } from "./reduce-prompt";
 import { cancelReply, startReply } from "./reduce-reply";
@@ -53,6 +54,10 @@ export function reduce(state: AppState, action: Action): AppState {
 			return startReply(state);
 		case "reply-cancelled":
 			return cancelReply(state);
+		case "emoji-moved":
+		case "emoji-accepted":
+		case "emoji-dismissed":
+			return reduceEmoji(state, action);
 		case "prompt-opened":
 			return openPrompt(state, action.kind, action.paths, action.files);
 		case "prompt-changed":

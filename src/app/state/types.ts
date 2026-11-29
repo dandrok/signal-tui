@@ -2,7 +2,7 @@ import type { TextSelection } from "../../domain/text-edit";
 import type { Contact, Conversation, ConversationId, Message, MessageId } from "../../domain/types";
 import type { AttachCandidate } from "../usecases/attach";
 import type { OpenFile } from "../usecases/open";
-import type { PromptKind, PromptState } from "./prompt-types";
+import type { EmojiPickerState, PromptKind, PromptState } from "./prompt-types";
 
 /**
  * The shape of app state, and the vocabulary its transitions speak.
@@ -32,7 +32,7 @@ export interface SearchState {
 	readonly ran: boolean;
 }
 
-export type { PromptKind, PromptState };
+export type { EmojiPickerState, PromptKind, PromptState };
 
 export interface AppState {
 	readonly conversations: readonly Conversation[];
@@ -52,6 +52,8 @@ export interface AppState {
 	readonly draft: string;
 	/** Cursor and selection in `draft` when not collapsed at the end. */
 	readonly draftSelection?: TextSelection;
+	/** Ephemeral inline `:<emoji>` completion state for the composer draft. */
+	readonly emoji?: EmojiPickerState;
 	/**
 	 * The message the draft answers, if any. An id rather than the message: the row it
 	 * names can be edited or deleted while the reply is being written, and the pane must
@@ -132,6 +134,9 @@ export type Action =
 	/** Answers the message the pane is pointing at; the reducer resolves which one. */
 	| { readonly type: "reply-started" }
 	| { readonly type: "reply-cancelled" }
+	| { readonly type: "emoji-moved"; readonly delta: number }
+	| { readonly type: "emoji-accepted" }
+	| { readonly type: "emoji-dismissed" }
 	/** Opens a prompt on the message the pane points at, if that message can take one. */
 	| {
 			readonly type: "prompt-opened";

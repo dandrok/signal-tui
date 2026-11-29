@@ -1,9 +1,9 @@
 import { Box, Text, useApp, useInput } from "ink";
 import { useMemo } from "react";
 import type { Action, AppState } from "../app/state";
-import { conversationRows, pointedMessage } from "../app/state";
+import { activeEmojiTarget, conversationRows, pointedMessage } from "../app/state";
 import { displayLine } from "../domain/display";
-import { COMPOSER_HEIGHT, Composer, REPLYING_COMPOSER_HEIGHT } from "./Composer";
+import { COMPOSER_HEIGHT, Composer, composerHeightFor } from "./Composer";
 import { ConversationList } from "./ConversationList";
 import { clockFor, localTimeZone } from "./clock";
 import { hintsFor } from "./hints";
@@ -71,8 +71,20 @@ export function App({ state, getState, dispatch, typing = null, openRoot }: AppP
 	// Composed before the split because the status line's own height is part of the budget:
 	// a hint line longer than the terminal is wide wraps, and a frame that grew a row is a
 	// frame ink redraws one row off — the pane's rows then overlap.
+	const emojiTarget = activeEmojiTarget(state);
+	const composerEmoji =
+		emojiTarget?.kind === "composer"
+			? { suggestions: emojiTarget.completion.suggestions, picked: emojiTarget.pick }
+			: undefined;
+	const promptEmoji =
+		emojiTarget?.kind === "edit"
+			? { suggestions: emojiTarget.completion.suggestions, picked: emojiTarget.pick }
+			: undefined;
 	const statusText = notice === null ? hints : `${notice} · ${hints}`;
-	const composerHeight = replyTo === undefined ? COMPOSER_HEIGHT : REPLYING_COMPOSER_HEIGHT;
+	const composerHeight =
+		state.prompt === null
+			? composerHeightFor(replyTo !== undefined, composerEmoji !== undefined)
+			: COMPOSER_HEIGHT + (promptEmoji === undefined ? 0 : 1);
 	const layout = frameLayout(columns, rows, statusText, composerHeight);
 
 	return (
@@ -108,9 +120,10 @@ export function App({ state, getState, dispatch, typing = null, openRoot }: AppP
 								replyTo={replyTo}
 								clock={clock}
 								typing={typing}
+								emoji={composerEmoji}
 							/>
 						) : (
-							<PromptBar prompt={state.prompt} width={layout.messageWidth} />
+							<PromptBar prompt={state.prompt} width={layout.messageWidth} emoji={promptEmoji} />
 						)}
 					</Box>
 				</Box>

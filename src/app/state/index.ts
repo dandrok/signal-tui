@@ -8,6 +8,7 @@
  */
 
 export { emptyState, FOCUS_ORDER } from "./empty";
+export { activeEmojiTarget, type EmojiTarget } from "./reduce-emoji";
 export {
 	conversationRows,
 	messageBeingAnswered,
@@ -22,6 +23,7 @@ export { reduce } from "./state";
 export type {
 	Action,
 	AppState,
+	EmojiPickerState,
 	Focus,
 	Notice,
 	NoticeKind,

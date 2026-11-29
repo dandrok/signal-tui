@@ -23,6 +23,9 @@ describe("searchEmoji", () => {
 		for (const query of ["heart", "red heart", "redheart", "HEART", " heart ", ":heart:", "love"]) {
 			expect(searchEmoji(query)[0]?.emoji, `${query} should reach ❤️`).toBe("❤️");
 		}
+		expect(searchEmoji("thumbs_up")[0]?.emoji).toBe("👍");
+		expect(searchEmoji("heart-eyes")[0]?.emoji).toBe("😍");
+		expect(searchEmoji("thumbsdown")[0]?.emoji).toBe("👎");
 		expect(heart?.names).toContain("red heart");
 	});
 
