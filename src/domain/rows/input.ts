@@ -1,6 +1,6 @@
 import wrapAnsi from "wrap-ansi";
 import { displayInput } from "../display";
-import { clampBoundary, selectionRange, type TextBuffer } from "../text-edit";
+import { clampBoundary, nextGraphemeOffset, selectionRange, type TextBuffer } from "../text-edit";
 
 /**
  * Cursor-centered single-row viewport over a `TextBuffer`.
@@ -134,7 +134,13 @@ export function inputWindow(buffer: TextBuffer, totalCells: number, isFocused = 
 	const cells = Math.max(1, totalCells);
 	const budget = Math.max(64, cells * 12);
 	const sliceStart = clampBoundary(buffer.text, Math.max(0, buffer.cursor - budget));
-	const sliceEnd = clampBoundary(buffer.text, Math.min(buffer.text.length, buffer.cursor + budget));
+	// The right edge is the first cluster end at or after the limit: snapping it inward would
+	// drop the cursor's own cluster when that cluster is wider than the whole budget.
+	const rawEnd = Math.min(buffer.text.length, buffer.cursor + budget);
+	const sliceEnd =
+		clampBoundary(buffer.text, rawEnd) === rawEnd
+			? rawEnd
+			: nextGraphemeOffset(buffer.text, rawEnd);
 	const clusters = measureSlice(buffer.text, sliceStart, sliceEnd);
 	const cursorIdx =
 		buffer.cursor >= buffer.text.length ? clusters.length : clusterIndexAt(clusters, buffer.cursor);
