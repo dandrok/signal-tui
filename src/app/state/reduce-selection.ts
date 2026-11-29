@@ -1,3 +1,4 @@
+import { sameSelection, selectionOf, textBuffer } from "../../domain/text-edit";
 import { FOCUS_ORDER } from "./empty";
 import { selectedConversation, selectedIndex } from "./selectors";
 import type { Action, AppState } from "./types";
@@ -109,19 +110,33 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 			return next === state.scroll ? state : { ...state, scroll: next };
 		}
 		case "draft-changed": {
-			// Only the transient send confirmation is cleared; other notices survive typing.
-			const nextNotice = state.notice?.kind === "queued" ? null : state.notice;
-			return state.draft === action.value && state.notice === nextNotice
-				? state
-				: { ...state, draft: action.value, notice: nextNotice };
+			// Only the transient send confirmation is cleared when text changes; cursor moves keep notices.
+			const nextSelection = selectionOf(textBuffer(action.value, action.selection));
+			const textChanged = state.draft !== action.value;
+			const nextNotice = textChanged && state.notice?.kind === "queued" ? null : state.notice;
+			if (
+				!textChanged &&
+				sameSelection(state.draftSelection, nextSelection) &&
+				state.notice === nextNotice
+			) {
+				return state;
+			}
+			const { draftSelection: _dropped, ...rest } = state;
+			return {
+				...rest,
+				draft: action.value,
+				...(nextSelection === undefined ? {} : { draftSelection: nextSelection }),
+				notice: nextNotice,
+			};
 		}
 		case "draft-submitted": {
 			const body = state.draft.trim();
 			if (body.length === 0) {
 				return state;
 			}
+			const { draftSelection: _dropped, ...rest } = state;
 			return {
-				...state,
+				...rest,
 				draft: "",
 				// The reply was sent with the text, so the next draft starts fresh.
 				replyToId: null,
@@ -131,17 +146,25 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 		case "composer-cleared": {
 			// The words left with a file: clear the box and the reply it was answering, and
 			// leave the notice alone — the attach path posts its own, saying what went.
-			return state.draft.length === 0 && state.replyToId === null
-				? state
-				: { ...state, draft: "", replyToId: null };
+			if (
+				state.draft.length === 0 &&
+				state.replyToId === null &&
+				state.draftSelection === undefined
+			) {
+				return state;
+			}
+			const { draftSelection: _dropped, ...rest } = state;
+			return { ...rest, draft: "", replyToId: null };
 		}
 		case "composer-restored": {
 			// A failed send gives the words back, but not over anything typed since: the newer
 			// draft is the user's, and recovering old text by overwriting new text is a second
 			// loss, not a fix.
-			return state.draft.length > 0
-				? state
-				: { ...state, draft: action.draft, replyToId: action.replyToId };
+			if (state.draft.length > 0) {
+				return state;
+			}
+			const { draftSelection: _dropped, ...rest } = state;
+			return { ...rest, draft: action.draft, replyToId: action.replyToId };
 		}
 		case "notice": {
 			const current = state.notice;

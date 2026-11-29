@@ -66,7 +66,7 @@ export function Root({
 	// context is one too — it is what a keystroke launches with.
 	const paths = useMemo(() => attachments ?? defaultAttachContext(), [attachments]);
 	const opener = useMemo(() => open ?? defaultOpenContext(), [open]);
-	const { state, dispatch, version } = useRootState(session, paths, opener);
+	const { state, getState, dispatch, version } = useRootState(session, paths, opener);
 
 	// Derived once per render: the hooks below compare against the thread on screen, and a
 	// value read by an effect belongs in its dependencies rather than behind a ref.
@@ -88,5 +88,13 @@ export function Root({
 	// follows the expiry is what takes the line off the screen.
 	const typing = useTyping(session, conversationId);
 
-	return <App state={state} dispatch={dispatch} typing={typing} openRoot={opener.root} />;
+	return (
+		<App
+			state={state}
+			getState={getState}
+			dispatch={dispatch}
+			typing={typing}
+			openRoot={opener.root}
+		/>
+	);
 }

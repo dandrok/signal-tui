@@ -1,3 +1,4 @@
+import { sameSelection, selectionOf, textBuffer } from "../../domain/text-edit";
 import type { Action, AppState } from "./types";
 
 /**
@@ -34,9 +35,26 @@ export function reduceSearch(state: AppState, action: SearchAction): AppState {
 			if (state.search === null) {
 				return state;
 			}
+			const nextSelection = selectionOf(textBuffer(action.query, action.selection));
+			const textChanged = state.search.query !== action.query;
+			if (!textChanged && sameSelection(state.search.selection, nextSelection)) {
+				return state;
+			}
+			const { selection: _dropped, ...base } = state.search;
 			return {
 				...state,
-				search: { query: action.query, results: [], selectedIndex: 0, ran: false },
+				search: textChanged
+					? {
+							query: action.query,
+							...(nextSelection === undefined ? {} : { selection: nextSelection }),
+							results: [],
+							selectedIndex: 0,
+							ran: false,
+						}
+					: {
+							...base,
+							...(nextSelection === undefined ? {} : { selection: nextSelection }),
+						},
 			};
 		}
 		case "search-results": {

@@ -1,3 +1,4 @@
+import { sameSelection, selectionOf, type TextSelection, textBuffer } from "../../domain/text-edit";
 import type { Contact } from "../../domain/types";
 import type { AttachCandidate } from "../usecases/attach";
 import { forwardMatches, forwardTargets } from "../usecases/forward";
@@ -86,20 +87,33 @@ export function openPrompt(
 export function changePrompt(
 	state: AppState,
 	value: string,
+	selection?: TextSelection,
 	paths?: readonly AttachCandidate[],
 ): AppState {
 	const prompt = state.prompt;
 	if (prompt === null) {
 		return state;
 	}
-	if (prompt.draft === value && (paths === undefined || paths === prompt.paths)) {
+	const nextSelection = selectionOf(textBuffer(value, selection));
+	const textChanged = prompt.draft !== value;
+	if (
+		!textChanged &&
+		sameSelection(prompt.selection, nextSelection) &&
+		(paths === undefined || paths === prompt.paths)
+	) {
 		return state;
 	}
-	// Typing re-ranks the suggestions, so the highlight goes back to the best match: leaving it
-	// where it was would keep a position that now means a different emoji, chat or file.
+	const { selection: _dropped, ...base } = prompt;
+	// Typing re-ranks suggestions so highlight resets to 0; cursor moves preserve pick.
 	return {
 		...state,
-		prompt: { ...prompt, draft: value, pick: 0, ...(paths === undefined ? {} : { paths }) },
+		prompt: {
+			...base,
+			draft: value,
+			pick: textChanged ? 0 : prompt.pick,
+			...(nextSelection === undefined ? {} : { selection: nextSelection }),
+			...(paths === undefined ? {} : { paths }),
+		},
 	};
 }
 

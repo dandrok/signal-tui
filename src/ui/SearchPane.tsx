@@ -1,8 +1,9 @@
 import { Box, Text } from "ink";
 import type { SearchState } from "../app/state";
-import { displayLine } from "../domain/display";
 import { describeAuthor, describeBody, truncate } from "../domain/format";
+import { textBuffer } from "../domain/text-edit";
 import type { Message } from "../domain/types";
+import { InputLine } from "./InputLine";
 
 export interface SearchPaneProps {
 	readonly search: SearchState;
@@ -41,6 +42,7 @@ export function SearchPane({ search, width, height }: SearchPaneProps) {
 	const window = visibleWindow(search.results.length, search.selectedIndex, capacity);
 	const visible = search.results.slice(window.start, window.start + window.count);
 	const labelWidth = Math.max(8, width - 6);
+	const queryWidth = Math.max(4, width - 4 - "Search  ".length);
 
 	return (
 		<Box
@@ -51,9 +53,24 @@ export function SearchPane({ search, width, height }: SearchPaneProps) {
 			borderColor="cyan"
 			paddingX={1}
 		>
-			<Text bold color="cyan">
-				{`Search  ${search.query.length > 0 ? displayLine(search.query) : "…"}`}
-			</Text>
+			<Box height={1}>
+				<Text bold color="cyan">
+					{"Search  "}
+				</Text>
+				{search.query.length > 0 ? (
+					<InputLine
+						buffer={textBuffer(search.query, search.selection)}
+						width={queryWidth}
+						isFocused={true}
+						accent="cyan"
+					/>
+				) : (
+					<>
+						<Text color="cyan">▌</Text>
+						<Text dimColor>…</Text>
+					</>
+				)}
+			</Box>
 
 			{search.ran && search.results.length === 0 ? <Text dimColor>no matches</Text> : null}
 			{!search.ran && search.query.length > 0 ? <Text dimColor>searching…</Text> : null}
