@@ -32,7 +32,7 @@ jobs:
           node-version: 24
       - name: ai-review
         run: >-
-          npx -y @dandrok/ai-review@0.2.2 review
+          npx -y @dandrok/ai-review@latest review
           --base "origin/$BASE_REF" --post
         env:
           # Never interpolate a ref into the script: git allows ; | $( ) and
