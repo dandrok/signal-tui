@@ -175,14 +175,14 @@ Nothing secret belongs in there — the account is a flag, and the cache path is
 | `x` | react to the selected message: a picker opens — `⇥`/`↑↓` to choose, type a name (`heart`, `redheart`, `tada`) to filter, `⏎` sends. Typing the emoji you already added takes it back |
 | `f` | forward a message to another conversation: the picker opens — type to narrow by name, `⇥`/`↑↓` to choose, `⏎` sends. Text only, so a message with files is refused rather than sent as its caption |
 | `a` | send a file to the open conversation: the path prompt opens on the directory you started in — type to narrow, `⇥`/`↑↓` to choose, `⏎` on a folder descends into it, `⏎` on a file sends it. Whatever is in the composer rides along as the message, and a reply in progress is answered. `~` is your home; dotfiles stay hidden unless you type the dot |
-| `e` | edit your own message: the prompt opens with its body, `⏎` saves, `Esc` cancels |
+| `e` | edit your own message: the prompt opens with its body (`:` opens inline emoji completion), `⏎` saves, `Esc` cancels |
 | `d` | delete your own message for everyone — it asks first, `⏎` or `y` confirms |
 | `D` | hide a message on this device only; nothing is sent and nobody else is affected |
 | `n` | start a conversation, from the conversation list: type a name from your contacts or a phone number, `⇥`/`↑↓` to pick, `⏎` opens the thread (creating an empty one when nobody has written in it yet). Signal has no directory, so a name that is not one of your contacts is not findable by searching — a number always works |
 | `o` | open a file on the selected message with your desktop's viewer (`xdg-open`, `open` on macOS). A message with several files opens a picker — `⇥`/`↑↓` to choose, `⏎` opens the highlighted one; a message with one opens it directly, after the first press of the run. Only files `signal-cli` itself downloaded are launched; anything outside its attachments directory is refused by name |
-| `⏎` | send the draft, or send the emoji while reacting |
+| `⏎` | send the draft, accept an open `:emoji` suggestion, or send the emoji while reacting |
 | `/` | search cached history — `↑` / `↓` to pick a hit, `⏎` to open it, `Esc` to close |
-| `Esc` | leave the composer, cancel a reply, cancel a reaction, close search |
+| `Esc` | dismiss an open `:emoji` list, cancel a reply, leave the composer, cancel a reaction, or close search |
 | `q` | quit, from any pane; `Ctrl-C` quits from anywhere, modes included |
 
 `e` and `d` act on a message you wrote, so the status line only offers them while the pointer is
@@ -266,6 +266,9 @@ the last second of typing.
 - **reactions**: an emoji a peer adds is shown on the message's author row (`👍 2`), a second emoji
   from the same person replaces the first, and a removal takes it away. Yours appears immediately,
   without waiting for a transcript Signal never sends back
+- **inline `:emoji` completion**: typing `:fire` (or `:`) in the composer or edit prompt opens a
+  one-row suggestion bar (`↑↓` to choose, `⇥` or `⏎` to insert, `Esc` to dismiss) without
+  triggering inside times (`12:30`) or URLs
 - **replies** send the quoted text with them and keep a `▸` on the message being answered; picking
   an older one scrolls the thread down to it
 - **starting a conversation** (`n`): one box over your contacts and a typed number. It is the same
@@ -295,9 +298,9 @@ the last second of typing.
 - **forwarding a message with files**: a forward sends the words only — Signal has no `forward`
   command and no "forwarded" field, so it is a re-send to another conversation, and the picker
   refuses a message with attachments rather than sending its caption alone
-- the **full** emoji set: the picker carries a curated table of ~50 names rather than Unicode's
+- the **full** emoji set: the picker carries a curated table of ~120 names rather than Unicode's
   3600, so a rare emoji has to be pasted rather than named. Adding one is a line in
-  `src/domain/emoji-catalog.ts`
+  `src/domain/emoji-entries.ts`
 - an **editor** for long messages: the config file has no `editor` key yet, because nothing
   would read it — a message long enough to leave the composer for `$EDITOR` is a feature of its
   own, and a key the binary ignores is a promise it does not keep
