@@ -1,10 +1,11 @@
 import type { AppState } from "../../app/state";
+import { selectionOf, textBuffer } from "../../domain/text-edit";
+import { applyTextKey } from "./text-input";
 import { action, type KeyLike, type KeyResult } from "./types";
 
 /**
- * The composer: every printable key is the draft, `⏎` sends it, and escape steps back out of
- * the box — or drops a reply target first, because a reply is a mode and leaving it while the
- * composer still claims to answer something would send the next draft as a reply to nothing.
+ * The composer: printable keys and editing shortcuts mutate the draft buffer, `⏎` sends it,
+ * and escape steps back out of the box — or drops a reply target first.
  */
 export function composerKey(state: AppState, input: string, key: KeyLike): KeyResult {
 	if (key.return === true) {
@@ -15,8 +16,14 @@ export function composerKey(state: AppState, input: string, key: KeyLike): KeyRe
 			state.replyToId === null ? { type: "focus", focus: "messages" } : { type: "reply-cancelled" },
 		);
 	}
-	if (key.backspace === true || key.delete === true) {
-		return action({ type: "draft-changed", value: state.draft.slice(0, -1) });
+	const next = applyTextKey(textBuffer(state.draft, state.draftSelection), input, key);
+	if (next === null) {
+		return null;
 	}
-	return action({ type: "draft-changed", value: state.draft + input });
+	const selection = selectionOf(next);
+	return action({
+		type: "draft-changed",
+		value: next.text,
+		...(selection === undefined ? {} : { selection }),
+	});
 }

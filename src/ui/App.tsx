@@ -16,6 +16,7 @@ import { SearchPane } from "./SearchPane";
 
 export interface AppProps {
 	readonly state: AppState;
+	readonly getState?: (() => AppState) | undefined;
 	readonly dispatch: (action: Action) => void;
 	/** Who is writing in the open thread, or null. Shown in the composer, never stored. */
 	readonly typing?: string | null;
@@ -30,7 +31,7 @@ export interface AppProps {
  * The layout, and nothing else: sizes, panes, the composer and the status line. What a key
  * does lives in `keys/`, what the line says in `hints.ts`.
  */
-export function App({ state, dispatch, typing = null, openRoot }: AppProps) {
+export function App({ state, getState, dispatch, typing = null, openRoot }: AppProps) {
 	const { exit } = useApp();
 	const { columns, rows } = useTerminalSize();
 
@@ -51,7 +52,7 @@ export function App({ state, dispatch, typing = null, openRoot }: AppProps) {
 	const replyTo = state.replyToId === null ? undefined : messagesById.get(state.replyToId);
 
 	useInput((input, key) => {
-		const result = keyAction(state, input, key);
+		const result = keyAction(getState?.() ?? state, input, key);
 		if (result === null) {
 			return;
 		}
@@ -101,6 +102,7 @@ export function App({ state, dispatch, typing = null, openRoot }: AppProps) {
 						{state.prompt === null ? (
 							<Composer
 								draft={state.draft}
+								selection={state.draftSelection}
 								isFocused={isComposing}
 								width={layout.messageWidth}
 								replyTo={replyTo}

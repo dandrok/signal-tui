@@ -56,7 +56,7 @@ export function reduce(state: AppState, action: Action): AppState {
 		case "prompt-opened":
 			return openPrompt(state, action.kind, action.paths, action.files);
 		case "prompt-changed":
-			return changePrompt(state, action.value, action.paths);
+			return changePrompt(state, action.value, action.selection, action.paths);
 		case "prompt-moved":
 			return movePrompt(state, action.delta);
 		case "prompt-contacts":

@@ -10,15 +10,23 @@ import type { Action } from "../../app/state";
 export interface KeyLike {
 	readonly ctrl?: boolean | undefined;
 	readonly shift?: boolean | undefined;
+	readonly meta?: boolean | undefined;
+	readonly super?: boolean | undefined;
+	readonly hyper?: boolean | undefined;
 	readonly tab?: boolean | undefined;
 	readonly escape?: boolean | undefined;
 	readonly return?: boolean | undefined;
 	readonly backspace?: boolean | undefined;
 	readonly delete?: boolean | undefined;
+	readonly leftArrow?: boolean | undefined;
+	readonly rightArrow?: boolean | undefined;
 	readonly upArrow?: boolean | undefined;
 	readonly downArrow?: boolean | undefined;
+	readonly home?: boolean | undefined;
+	readonly end?: boolean | undefined;
 	readonly pageUp?: boolean | undefined;
 	readonly pageDown?: boolean | undefined;
+	readonly eventType?: "press" | "repeat" | "release" | undefined;
 }
 
 /** What a keystroke asks for: a transition, leaving the app, or nothing at all. */

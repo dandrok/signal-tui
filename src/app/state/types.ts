@@ -1,3 +1,4 @@
+import type { TextSelection } from "../../domain/text-edit";
 import type { Contact, Conversation, ConversationId, Message, MessageId } from "../../domain/types";
 import type { AttachCandidate } from "../usecases/attach";
 import type { OpenFile } from "../usecases/open";
@@ -23,6 +24,8 @@ export interface Notice {
 /** Search is a mode, not a pane: while it is open the keyboard belongs to it. */
 export interface SearchState {
 	readonly query: string;
+	/** Cursor and selection in `query` when not collapsed at the end. */
+	readonly selection?: TextSelection;
 	readonly results: readonly Message[];
 	readonly selectedIndex: number;
 	/** True once a query has been run, so "no results" is distinguishable. */
@@ -47,6 +50,8 @@ export interface AppState {
 	/** Messages hidden above the window; `0` is pinned to the newest. */
 	readonly scroll: number;
 	readonly draft: string;
+	/** Cursor and selection in `draft` when not collapsed at the end. */
+	readonly draftSelection?: TextSelection;
 	/**
 	 * The message the draft answers, if any. An id rather than the message: the row it
 	 * names can be edited or deleted while the reply is being written, and the pane must
@@ -90,7 +95,11 @@ export type Action =
 	| { readonly type: "focus-next" }
 	| { readonly type: "focus-prev" }
 	| { readonly type: "scroll-moved"; readonly delta: number }
-	| { readonly type: "draft-changed"; readonly value: string }
+	| {
+			readonly type: "draft-changed";
+			readonly value: string;
+			readonly selection?: TextSelection;
+	  }
 	| { readonly type: "draft-submitted" }
 	/**
 	 * The composer's contents went out another way — a file sent with the words already typed.
@@ -136,6 +145,7 @@ export type Action =
 	| {
 			readonly type: "prompt-changed";
 			readonly value: string;
+			readonly selection?: TextSelection;
 			/** What the new draft matches, for the one prompt whose list is a directory. */
 			readonly paths?: readonly AttachCandidate[];
 	  }
@@ -160,7 +170,11 @@ export type Action =
 	| { readonly type: "notice"; readonly notice: Notice | null }
 	| { readonly type: "search-opened" }
 	| { readonly type: "search-closed" }
-	| { readonly type: "search-changed"; readonly query: string }
+	| {
+			readonly type: "search-changed";
+			readonly query: string;
+			readonly selection?: TextSelection;
+	  }
 	| { readonly type: "search-results"; readonly results: readonly Message[] }
 	| { readonly type: "search-moved"; readonly delta: number }
 	| { readonly type: "search-selected" }

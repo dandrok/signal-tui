@@ -27,6 +27,7 @@ import { runPromptEffect } from "./prompt-effect";
  */
 export interface RootState {
 	readonly state: AppState;
+	readonly getState: () => AppState;
 	readonly dispatch: (action: Action) => void;
 	readonly version: number;
 }
@@ -60,6 +61,7 @@ export function useRootState(
 		stateRef.current = next;
 		setState(next);
 	}, []);
+	const getState = useCallback((): AppState => stateRef.current, []);
 
 	const dispatch = useCallback(
 		(action: Action): void => {
@@ -91,11 +93,10 @@ export function useRootState(
 				return;
 			}
 			if (action.type === "prompt-changed" && current.prompt?.kind === "attach") {
-				apply({
-					...action,
-					paths: attachListing(action.value, 0, attachments).candidates,
-				});
-				return;
+				if (action.value !== current.prompt.draft) {
+					apply({ ...action, paths: attachListing(action.value, 0, attachments).candidates });
+					return;
+				}
 			}
 
 			if (action.type === "draft-submitted" && session !== undefined) {
@@ -195,5 +196,5 @@ export function useRootState(
 		return session.onChange(() => setVersion((current) => current + 1));
 	}, [session]);
 
-	return { state, dispatch, version };
+	return { state, getState, dispatch, version };
 }

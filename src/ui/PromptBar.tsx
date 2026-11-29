@@ -4,7 +4,8 @@ import type { PromptState } from "../app/state";
 import { newChatMatches } from "../app/usecases/new-chat";
 import { reactionSuggestions } from "../app/usecases/react";
 import { reactionEmojiOf } from "../domain/reactions";
-import { draftTail } from "../domain/rows";
+import { textBuffer } from "../domain/text-edit";
+import { InputLine } from "./InputLine";
 import { choiceLine, NO_CONTACTS } from "./prompt-choice";
 
 export interface PromptBarProps {
@@ -95,22 +96,28 @@ export function PromptBar({ prompt, width = 80 }: PromptBarProps) {
 	const wanted = HINTS[prompt.kind];
 	const used = label.length + body.length + chips + destinationCells;
 	const hint = inner - used >= wanted.length + 1 ? wanted : "";
-	const room = Math.max(
-		1,
-		inner - label.length - cursorCells - hint.length - chips - destinationCells,
-	);
-	const tail = noCursor
-		? { text: body.slice(0, room), truncated: body.length > room }
-		: draftTail(body, room);
-	const empty = !noCursor && tail.text.length === 0;
+	const inputWidth = Math.max(1, inner - label.length - hint.length - chips - destinationCells);
+	const room = Math.max(1, inputWidth - cursorCells);
+	const staticText = noCursor
+		? body.length > room
+			? { text: body.slice(0, Math.max(0, room - 1)), truncated: true }
+			: { text: body, truncated: false }
+		: null;
+	const empty = !noCursor && prompt.draft.length === 0;
+	const buffer = textBuffer(prompt.draft, prompt.selection);
 
 	return (
 		<Box borderStyle="round" borderColor={confirming ? "red" : "cyan"} paddingX={1} height={3}>
 			<Box>
 				<Text color={confirming ? "red" : "cyan"}>{label}</Text>
-				{tail.truncated ? <Text dimColor>…</Text> : null}
-				<Text>{tail.text}</Text>
-				{noCursor ? null : <Text color="cyan">▌</Text>}
+				{staticText !== null ? (
+					<>
+						{staticText.truncated ? <Text dimColor>…</Text> : null}
+						<Text>{staticText.text}</Text>
+					</>
+				) : (
+					<InputLine buffer={buffer} width={inputWidth} isFocused={true} accent="cyan" />
+				)}
 				{empty && prompt.kind === "edit" ? <Text dimColor> a new body</Text> : null}
 				{picker.emoji.map((emoji, index) => (
 					<Text key={emoji} {...(index === picker.picked ? { inverse: true } : {})}>

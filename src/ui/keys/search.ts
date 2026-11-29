@@ -1,12 +1,13 @@
 import type { AppState } from "../../app/state";
+import { selectionOf, textBuffer } from "../../domain/text-edit";
+import { applyTextKey } from "./text-input";
 import { action, type KeyLike, type KeyResult } from "./types";
 
 /**
- * Search owns the keyboard while it is open: every printable key narrows the query, and the
- * arrows move through what came back. `App` never sees these keystrokes.
+ * Search owns the keyboard while it is open: `applyTextKey` handles query edits and cursor
+ * navigation, and the vertical arrows move through what came back.
  */
 export function searchKey(state: AppState, input: string, key: KeyLike): KeyResult {
-	const query = state.search?.query ?? "";
 	if (key.escape === true) {
 		return action({ type: "search-closed" });
 	}
@@ -19,8 +20,18 @@ export function searchKey(state: AppState, input: string, key: KeyLike): KeyResu
 	if (key.downArrow === true) {
 		return action({ type: "search-moved", delta: 1 });
 	}
-	if (key.backspace === true || key.delete === true) {
-		return action({ type: "search-changed", query: query.slice(0, -1) });
+	const next = applyTextKey(
+		textBuffer(state.search?.query ?? "", state.search?.selection),
+		input,
+		key,
+	);
+	if (next === null) {
+		return null;
 	}
-	return input.length > 0 ? action({ type: "search-changed", query: query + input }) : null;
+	const selection = selectionOf(next);
+	return action({
+		type: "search-changed",
+		query: next.text,
+		...(selection === undefined ? {} : { selection }),
+	});
 }

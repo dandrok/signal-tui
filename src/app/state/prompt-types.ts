@@ -1,3 +1,4 @@
+import type { TextSelection } from "../../domain/text-edit";
 import type { Contact, Conversation, MessageId } from "../../domain/types";
 import type { AttachCandidate } from "../usecases/attach";
 import type { OpenFile } from "../usecases/open";
@@ -37,6 +38,8 @@ export interface PromptState {
 	readonly targetId: MessageId | null;
 	/** The emoji, the replacement body, the conversation filter, a file path, or (for a delete) nothing. */
 	readonly draft: string;
+	/** Cursor and selection in `draft` when not collapsed at the end. */
+	readonly selection?: TextSelection;
 	/**
 	 * Which suggestion the arrow keys are on. The reaction, forward and attach prompts all have
 	 * a list; a draft that is already one emoji ignores this, and typing resets it to the best

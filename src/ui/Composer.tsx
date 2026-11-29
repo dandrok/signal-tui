@@ -2,11 +2,14 @@ import { Box, Text } from "ink";
 import { displayLine } from "../domain/display";
 import type { Clock } from "../domain/format";
 import { truncate } from "../domain/format";
-import { draftTail, quoteBlockFor } from "../domain/rows";
+import { quoteBlockFor } from "../domain/rows";
+import { type TextSelection, textBuffer } from "../domain/text-edit";
 import type { Message } from "../domain/types";
+import { InputLine } from "./InputLine";
 
 export interface ComposerProps {
 	readonly draft: string;
+	readonly selection?: TextSelection | undefined;
 	readonly isFocused: boolean;
 	/** Total pane width, borders included. */
 	readonly width?: number;
@@ -23,10 +26,9 @@ export const COMPOSER_HEIGHT = 3;
 /** One more row while a reply is being written: the quoted block sits above the prompt. */
 export const REPLYING_COMPOSER_HEIGHT = COMPOSER_HEIGHT + 1;
 
-/** `› ` prompt, the block cursor, and the marker for a draft with earlier lines. */
+/** `› ` prompt, the block cursor, and reserved typing cell width. */
 const PROMPT_CELLS = 2;
 const CURSOR_CELLS = 1;
-const ELLIPSIS_CELLS = 1;
 
 /** `Mum is typing…` fitted to the row: the verb survives, the name is what gets cut. */
 function typingLine(author: string, cells: number): string {
@@ -46,6 +48,7 @@ function typingLine(author: string, cells: number): string {
  */
 export function Composer({
 	draft,
+	selection,
 	isFocused,
 	width = 80,
 	replyTo,
@@ -54,11 +57,9 @@ export function Composer({
 }: ComposerProps) {
 	const empty = draft.length === 0;
 	const inner = Math.max(8, width - 4);
-	const room = Math.max(1, inner - PROMPT_CELLS - CURSOR_CELLS);
-	// Measuring twice: knowing the draft does not fit is what makes room for the
-	// ellipsis, which costs the cell that decides whether it fits.
-	const measured = draftTail(draft, room);
-	const tail = measured.truncated ? draftTail(draft, Math.max(1, room - ELLIPSIS_CELLS)) : measured;
+	const inputWidth = Math.max(2, inner - PROMPT_CELLS);
+	const room = Math.max(1, inputWidth - CURSOR_CELLS);
+	const buffer = textBuffer(draft, selection);
 	// One composition for the quoted block, shared with the pane: the composer resolves the
 	// target it already holds, so the line says the same thing the thread does.
 	const quote =
@@ -82,9 +83,13 @@ export function Composer({
 			{quote === undefined ? null : <Text dimColor>{quote.text}</Text>}
 			<Box>
 				<Text color={isFocused ? "green" : "gray"}>{isFocused ? "› " : "  "}</Text>
-				{tail.truncated ? <Text dimColor>…</Text> : null}
-				<Text dimColor={!isFocused}>{tail.text}</Text>
-				{isFocused ? <Text color="green">▌</Text> : null}
+				<InputLine
+					buffer={buffer}
+					width={inputWidth}
+					isFocused={isFocused}
+					accent="green"
+					dimWhenUnfocused
+				/>
 				{/* The empty row says who is writing before it says how to write: while someone
 				    else is mid-sentence that is the more useful fact, and the composer is the one
 				    place a terminal has for it without spending a row of the thread. */}
