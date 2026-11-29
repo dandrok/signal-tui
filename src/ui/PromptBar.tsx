@@ -97,9 +97,10 @@ export function PromptBar({ prompt, width = 80, emoji }: PromptBarProps) {
 	const destinationCells = destination.length === 0 ? 0 : destination.length + 1;
 
 	// A hint that does not fit is worse than no hint: it would wrap the row it describes.
-	const wanted = HINTS[prompt.kind];
+	// Suppress `⏎ save · esc cancel` while emoji completion owns `⏎` and `Esc`.
+	const wanted = emoji === undefined ? HINTS[prompt.kind] : "";
 	const used = label.length + body.length + chips + destinationCells;
-	const hint = inner - used >= wanted.length + 1 ? wanted : "";
+	const hint = wanted.length > 0 && inner - used >= wanted.length + 1 ? wanted : "";
 	const inputWidth = Math.max(1, inner - label.length - hint.length - chips - destinationCells);
 	const room = Math.max(1, inputWidth - cursorCells);
 	const staticText = noCursor

@@ -69,6 +69,28 @@ export function emojiCompletionFor(
 	return suggestions.length === 0 ? null : { ...token, suggestions };
 }
 
+/** True when `colonOffset` still starts a `:token` and cursor/selection stay inside it. */
+export function isInsideEmojiToken(buffer: TextBuffer, colonOffset: number): boolean {
+	if (colonOffset < 0 || colonOffset >= buffer.text.length || buffer.text[colonOffset] !== ":") {
+		return false;
+	}
+	const prev = colonOffset === 0 ? undefined : buffer.text[colonOffset - 1];
+	if (prev !== undefined && !/\s/.test(prev)) {
+		return false;
+	}
+	const limit = Math.min(buffer.text.length, colonOffset + 1 + MAX_EMOJI_QUERY);
+	let end = colonOffset + 1;
+	while (end < limit && QUERY_CHAR.test(buffer.text[end] ?? "")) {
+		end += 1;
+	}
+	return (
+		buffer.cursor > colonOffset &&
+		buffer.cursor <= end &&
+		buffer.anchor > colonOffset &&
+		buffer.anchor <= end
+	);
+}
+
 /** Normalises `pick` cleanly within `[0, count - 1]`. */
 export function clampEmojiPick(pick: number, count: number): number {
 	if (count <= 0) {

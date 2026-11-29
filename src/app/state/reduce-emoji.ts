@@ -4,6 +4,7 @@ import {
 	type EmojiCompletion,
 	emojiCompletionFor,
 	emojiTokenAt,
+	isInsideEmojiToken,
 } from "../../domain/emoji-completion";
 import {
 	selectionOf,
@@ -48,6 +49,12 @@ export function syncEmojiState(
 	const nextBuffer = textBuffer(nextText, nextSelection);
 	const nextToken = emojiTokenAt(nextBuffer);
 	if (nextToken === null) {
+		if (
+			prevEmoji?.dismissedAt !== undefined &&
+			isInsideEmojiToken(nextBuffer, prevEmoji.dismissedAt)
+		) {
+			return prevEmoji;
+		}
 		return undefined;
 	}
 	if (prevEmoji?.dismissedAt === nextToken.start) {

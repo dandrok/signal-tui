@@ -161,6 +161,41 @@ describe("emoji completion keymap and reducer", () => {
 			action: { type: "draft-submitted" },
 		});
 
+		// Stepping left or selecting inside the dismissed token keeps dismissedAt; moving back to end stays hidden.
+		state = reduce(state, {
+			type: "draft-changed",
+			value: "hi :fir",
+			selection: { cursor: 5, anchor: 5 },
+		});
+		expect(state.emoji?.dismissedAt).toBe(3);
+		state = reduce(state, {
+			type: "draft-changed",
+			value: "hi :fir",
+			selection: { cursor: 5, anchor: 7 },
+		});
+		expect(state.emoji?.dismissedAt).toBe(3);
+		state = reduce(state, { type: "draft-changed", value: "hi :fir" });
+		expect(state.emoji?.dismissedAt).toBe(3);
+
+		// Same dismissal persistence in the edit prompt when stepping mid-token.
+		let editState: AppState = {
+			...emptyState,
+			prompt: { kind: "edit", targetId: "m1", draft: "hi :fi", pick: 0 },
+		};
+		editState = reduce(editState, { type: "emoji-dismissed" });
+		editState = reduce(editState, {
+			type: "prompt-changed",
+			value: "hi :fire",
+			selection: { cursor: 6, anchor: 6 },
+		});
+		expect(editState.prompt?.emoji?.dismissedAt).toBe(3);
+		editState = reduce(editState, { type: "prompt-changed", value: "hi :fire" });
+		expect(editState.prompt?.emoji?.dismissedAt).toBe(3);
+		expect(keyAction(editState, "", { return: true })).toEqual({
+			kind: "action",
+			action: { type: "prompt-submitted" },
+		});
+
 		// Exiting the token clears dismissal so a new colon opens again.
 		state = reduce(state, { type: "draft-changed", value: "hi :fir " });
 		expect(state.emoji).toBeUndefined();
@@ -192,6 +227,8 @@ describe("Composer, PromptBar, and App frame height with emoji strip", () => {
 		);
 		expect(countRows(emojiEdit)).toBe(countRows(plainEdit) + 1);
 		expect(emojiEdit).toContain(":fire");
+		expect(emojiEdit).not.toContain("⏎ save");
+		expect(plainEdit).toContain("⏎ save");
 	});
 
 	test("App keeps exact terminal frame dimensions with emoji completion open", () => {
@@ -215,8 +252,16 @@ describe("Composer, PromptBar, and App frame height with emoji strip", () => {
 			expect(Math.max(...lines.map((line) => displayWidth(line)))).toBeLessThanOrEqual(100);
 			expect(frame).toContain("🔥 :fire");
 		} finally {
-			if (origCols) Object.defineProperty(process.stdout, "columns", origCols);
-			if (origRows) Object.defineProperty(process.stdout, "rows", origRows);
+			if (origCols) {
+				Object.defineProperty(process.stdout, "columns", origCols);
+			} else {
+				Reflect.deleteProperty(process.stdout, "columns");
+			}
+			if (origRows) {
+				Object.defineProperty(process.stdout, "rows", origRows);
+			} else {
+				Reflect.deleteProperty(process.stdout, "rows");
+			}
 		}
 	});
 });
