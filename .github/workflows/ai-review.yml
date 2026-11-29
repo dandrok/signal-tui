@@ -1,5 +1,5 @@
-# AI review on every same-repo pull request.
-# fail_on in .ai-review.yml decides whether critical findings fail the check or only comment.
+# AI review on every same-repo pull request. fail_on in .ai-review.yml decides
+# whether critical findings fail the check or only comment.
 name: ai-review
 on:
   pull_request:
@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   review:
-    # Fork PRs do not receive repository secrets; skipping avoids failing on a missing key.
+    # Fork PRs do not receive repository secrets; skipping avoids failing on a
+    # missing key.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -25,7 +26,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0 # the base branch must be present for the diff
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 24
       - name: ai-review
@@ -37,7 +39,12 @@ jobs:
           # backticks in branch names, and ${{ github.base_ref }} is substituted
           # before bash parses it.
           BASE_REF: ${{ github.base_ref }}
-          # postReview reads GITHUB_SHA; override the merge commit with the PR head SHA.
+          # postReview reads GITHUB_SHA; override the merge commit with the PR
+          # head SHA.
           GITHUB_SHA: ${{ github.event.pull_request.head.sha }}
+          # The CLI runs inside the PR checkout and fills unset variables from
+          # .env/.env.local, so pin the endpoint or a PR head chooses where
+          # the review and its API key are sent.
+          AI_REVIEW_BASE_URL: https://api.deepseek.com
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
