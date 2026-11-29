@@ -1,0 +1,12 @@
+# ai-review configuration. Flat keys only.
+model: deepseek-flash
+# thinking effort: none | low | high | max   (low = fast, for pre-push; high = PRs)
+effort: high
+# never | critical | warning | any
+fail_on: critical
+max_findings: 8
+# characters of repository context on top of the diff (~4 chars per token)
+budget_chars: 60000
+packs: [security, correctness, performance]
+ignore: ["**/*.md", "**/*.lock", "**/package-lock.json", "**/dist/**", "**/node_modules/**"]
+post: true
