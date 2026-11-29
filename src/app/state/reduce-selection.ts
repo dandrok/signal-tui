@@ -1,5 +1,6 @@
 import { sameSelection, selectionOf, textBuffer } from "../../domain/text-edit";
 import { FOCUS_ORDER } from "./empty";
+import { sameEmojiState, syncEmojiState } from "./reduce-emoji";
 import { selectedConversation, selectedIndex } from "./selectors";
 import type { Action, AppState } from "./types";
 
@@ -114,18 +115,27 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 			const nextSelection = selectionOf(textBuffer(action.value, action.selection));
 			const textChanged = state.draft !== action.value;
 			const nextNotice = textChanged && state.notice?.kind === "queued" ? null : state.notice;
+			const nextEmoji = syncEmojiState(
+				state.draft,
+				state.draftSelection,
+				action.value,
+				nextSelection,
+				state.emoji,
+			);
 			if (
 				!textChanged &&
 				sameSelection(state.draftSelection, nextSelection) &&
+				sameEmojiState(state.emoji, nextEmoji) &&
 				state.notice === nextNotice
 			) {
 				return state;
 			}
-			const { draftSelection: _dropped, ...rest } = state;
+			const { draftSelection: _dropped, emoji: _droppedEmoji, ...rest } = state;
 			return {
 				...rest,
 				draft: action.value,
 				...(nextSelection === undefined ? {} : { draftSelection: nextSelection }),
+				...(nextEmoji === undefined ? {} : { emoji: nextEmoji }),
 				notice: nextNotice,
 			};
 		}
@@ -134,7 +144,7 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 			if (body.length === 0) {
 				return state;
 			}
-			const { draftSelection: _dropped, ...rest } = state;
+			const { draftSelection: _dropped, emoji: _droppedEmoji, ...rest } = state;
 			return {
 				...rest,
 				draft: "",
@@ -149,11 +159,12 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 			if (
 				state.draft.length === 0 &&
 				state.replyToId === null &&
-				state.draftSelection === undefined
+				state.draftSelection === undefined &&
+				state.emoji === undefined
 			) {
 				return state;
 			}
-			const { draftSelection: _dropped, ...rest } = state;
+			const { draftSelection: _dropped, emoji: _droppedEmoji, ...rest } = state;
 			return { ...rest, draft: "", replyToId: null };
 		}
 		case "composer-restored": {
@@ -163,7 +174,7 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 			if (state.draft.length > 0) {
 				return state;
 			}
-			const { draftSelection: _dropped, ...rest } = state;
+			const { draftSelection: _dropped, emoji: _droppedEmoji, ...rest } = state;
 			return { ...rest, draft: action.draft, replyToId: action.replyToId };
 		}
 		case "notice": {

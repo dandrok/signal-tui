@@ -1,4 +1,9 @@
-import { type AppState, pointedMessage, selectedConversation } from "../app/state";
+import {
+	type AppState,
+	activeEmojiTarget,
+	pointedMessage,
+	selectedConversation,
+} from "../app/state";
 import { canDelete } from "../app/usecases/delete";
 import { canEdit } from "../app/usecases/edit";
 import { canForward } from "../app/usecases/forward";
@@ -22,6 +27,9 @@ export function hintsFor(
 	const isSearching = state.search !== null;
 	if (isSearching) {
 		return "↑/↓ pick · ⏎ open · esc close";
+	}
+	if (activeEmojiTarget(state) !== null) {
+		return "↑/↓ pick · tab/⏎ insert · esc dismiss";
 	}
 	if (state.prompt !== null) {
 		switch (state.prompt.kind) {

@@ -1,5 +1,6 @@
 import type { AppState } from "../../app/state";
 import { composerKey } from "./composer";
+import { emojiKey } from "./emoji";
 import { paneKey } from "./panes";
 import { promptKey } from "./prompt";
 import { searchKey } from "./search";
@@ -30,6 +31,10 @@ export function keyAction(state: AppState, input: string, key: KeyLike): KeyResu
 	}
 	if (state.search !== null) {
 		return searchKey(state, input, key);
+	}
+	const emoji = emojiKey(state, key);
+	if (emoji !== null) {
+		return emoji;
 	}
 	if (state.prompt !== null) {
 		return promptKey(state, input, key);

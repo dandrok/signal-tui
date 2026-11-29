@@ -5,6 +5,8 @@ import { newChatMatches } from "../app/usecases/new-chat";
 import { reactionSuggestions } from "../app/usecases/react";
 import { reactionEmojiOf } from "../domain/reactions";
 import { textBuffer } from "../domain/text-edit";
+import type { ComposerEmoji } from "./Composer";
+import { EmojiStrip } from "./EmojiStrip";
 import { InputLine } from "./InputLine";
 import { choiceLine, NO_CONTACTS } from "./prompt-choice";
 
@@ -12,6 +14,8 @@ export interface PromptBarProps {
 	readonly prompt: PromptState;
 	/** Total pane width, borders included. */
 	readonly width?: number;
+	/** Active inline `:<emoji>` completions when editing a message body. */
+	readonly emoji?: ComposerEmoji | undefined;
 }
 
 /** Label and trailing hint per kind: the two strings a terminal prompt has room for. */
@@ -52,7 +56,7 @@ const NO_EMOJI = { emoji: [] as readonly string[], picked: 0 };
  * that changes things for other people: colour is the only cue a terminal offers that the
  * keyboard is in a different mode.
  */
-export function PromptBar({ prompt, width = 80 }: PromptBarProps) {
+export function PromptBar({ prompt, width = 80, emoji }: PromptBarProps) {
 	const inner = Math.max(8, width - 4);
 	const label = LABELS[prompt.kind];
 	// Two of the six ask instead of taking text, and only one of those changes anything for
@@ -93,9 +97,10 @@ export function PromptBar({ prompt, width = 80 }: PromptBarProps) {
 	const destinationCells = destination.length === 0 ? 0 : destination.length + 1;
 
 	// A hint that does not fit is worse than no hint: it would wrap the row it describes.
-	const wanted = HINTS[prompt.kind];
+	// Suppress `⏎ save · esc cancel` while emoji completion owns `⏎` and `Esc`.
+	const wanted = emoji === undefined ? HINTS[prompt.kind] : "";
 	const used = label.length + body.length + chips + destinationCells;
-	const hint = inner - used >= wanted.length + 1 ? wanted : "";
+	const hint = wanted.length > 0 && inner - used >= wanted.length + 1 ? wanted : "";
 	const inputWidth = Math.max(1, inner - label.length - hint.length - chips - destinationCells);
 	const room = Math.max(1, inputWidth - cursorCells);
 	const staticText = noCursor
@@ -107,7 +112,13 @@ export function PromptBar({ prompt, width = 80 }: PromptBarProps) {
 	const buffer = textBuffer(prompt.draft, prompt.selection);
 
 	return (
-		<Box borderStyle="round" borderColor={confirming ? "red" : "cyan"} paddingX={1} height={3}>
+		<Box
+			flexDirection="column"
+			borderStyle="round"
+			borderColor={confirming ? "red" : "cyan"}
+			paddingX={1}
+			height={emoji === undefined ? 3 : 4}
+		>
 			<Box>
 				<Text color={confirming ? "red" : "cyan"}>{label}</Text>
 				{staticText !== null ? (
@@ -119,9 +130,9 @@ export function PromptBar({ prompt, width = 80 }: PromptBarProps) {
 					<InputLine buffer={buffer} width={inputWidth} isFocused={true} accent="cyan" />
 				)}
 				{empty && prompt.kind === "edit" ? <Text dimColor> a new body</Text> : null}
-				{picker.emoji.map((emoji, index) => (
-					<Text key={emoji} {...(index === picker.picked ? { inverse: true } : {})}>
-						{` ${emoji}`}
+				{picker.emoji.map((item, index) => (
+					<Text key={item} {...(index === picker.picked ? { inverse: true } : {})}>
+						{` ${item}`}
 					</Text>
 				))}
 				{destination === "" ? null : (
@@ -129,6 +140,9 @@ export function PromptBar({ prompt, width = 80 }: PromptBarProps) {
 				)}
 				{hint === "" ? null : <Text dimColor>{hint}</Text>}
 			</Box>
+			{emoji === undefined ? null : (
+				<EmojiStrip suggestions={emoji.suggestions} picked={emoji.picked} maxCells={inner} />
+			)}
 		</Box>
 	);
 }
