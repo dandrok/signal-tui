@@ -6,6 +6,21 @@ Notable changes, newest first. This file starts at 0.1.0 — earlier versions ar
 `0.6.0` is the release where the terminal becomes the app's: it takes the screen over the way
 lazygit does, and the thread starts looking like a conversation rather than a log.
 
+## [0.8.0](https://github.com/dandrok/signal-tui/compare/v0.7.1...v0.8.0) (2026-11-29)
+
+
+### Added
+
+* **input:** add cursor navigation, selection, and shortcuts ([4712aa4](https://github.com/dandrok/signal-tui/commit/4712aa481ae0dd76e470991f638591c708d6afd3))
+
+
+### Fixed
+
+* **ci:** pass PR head SHA to ai-review workflow ([20bd89a](https://github.com/dandrok/signal-tui/commit/20bd89a87392857330ddb28166f999dcb68604a1))
+* **ci:** pin ai-review endpoint against PR-controlled env files ([c637553](https://github.com/dandrok/signal-tui/commit/c63755317f16771c20d70a613d0b91f3b10cbb05))
+* **input:** preserve ZWJ, Unicode boundaries, and width budgets ([4aae945](https://github.com/dandrok/signal-tui/commit/4aae94543457b263edaa662e0520b91af05ed15c))
+* **input:** snap viewport slice end forward to keep the cursor cluster ([e73e690](https://github.com/dandrok/signal-tui/commit/e73e6909e82021abdc937f5cd364ed719e571431))
+
 ## [0.7.1](https://github.com/dandrok/signal-tui/compare/v0.7.0...v0.7.1) (2026-11-09)
 
 
