@@ -98,7 +98,11 @@ export function PromptBar({ prompt, width = 80 }: PromptBarProps) {
 	const hint = inner - used >= wanted.length + 1 ? wanted : "";
 	const inputWidth = Math.max(1, inner - label.length - hint.length - chips - destinationCells);
 	const room = Math.max(1, inputWidth - cursorCells);
-	const staticText = noCursor ? { text: body.slice(0, room), truncated: body.length > room } : null;
+	const staticText = noCursor
+		? body.length > room
+			? { text: body.slice(0, Math.max(0, room - 1)), truncated: true }
+			: { text: body, truncated: false }
+		: null;
 	const empty = !noCursor && prompt.draft.length === 0;
 	const buffer = textBuffer(prompt.draft, prompt.selection);
 

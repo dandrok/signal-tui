@@ -101,3 +101,11 @@ export function displayEmoji(raw: string): string {
 export function displayLine(raw: string): string {
 	return displayText(raw).replace(TABS_AND_BREAKS, " ").trim();
 }
+
+/**
+ * Editable single-line input display: strips terminal directives and collapses breaks to
+ * spaces while keeping spaces and ZWJ (`U+200D`) intact so cursor cells and emoji clusters stay exact.
+ */
+export function displayInput(raw: string): string {
+	return strip(raw, ZERO_WIDTH_EXCEPT_JOINER).replace(TABS_AND_BREAKS, " ");
+}

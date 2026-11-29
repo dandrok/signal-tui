@@ -6,8 +6,9 @@ import { emptyState, reduce } from "../src/app/state";
 import type { MessageRef } from "../src/domain/message-ref";
 import { SELF_AUTHOR_ID } from "../src/domain/types";
 import { keyAction } from "../src/ui/keys";
+import { PromptBar } from "../src/ui/PromptBar";
 import { Root } from "../src/ui/Root";
-import { plain } from "./helpers/frame";
+import { frameOf, plain } from "./helpers/frame";
 
 const tick = (ms = 120): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -167,5 +168,14 @@ describe("cursor editing across modes", () => {
 		await tick();
 		expect(sent).toEqual(["hello world", "abc two"]);
 		unmount();
+	});
+
+	test("PromptBar staticText reserves ellipsis cell on narrow delete confirmation", () => {
+		const frame = frameOf(
+			<PromptBar prompt={{ kind: "delete", targetId: "c:1", draft: "", pick: 0 }} width={24} />,
+		);
+		const lines = frame.split("\n").filter((line) => line.length > 0);
+		expect(lines).toHaveLength(3);
+		expect(frame).toContain("…");
 	});
 });

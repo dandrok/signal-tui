@@ -54,7 +54,7 @@ function moveHorizontal(
 }
 
 function resolveKey(buffer: TextBuffer, input: string, key: KeyLike): TextBuffer | null {
-	if (key.eventType === "release") {
+	if (key.eventType === "release" || key.super === true || key.hyper === true) {
 		return null;
 	}
 	const extend = key.shift === true;
@@ -117,8 +117,6 @@ function resolveKey(buffer: TextBuffer, input: string, key: KeyLike): TextBuffer
 		return deleteForward(buffer);
 	}
 	if (
-		key.super === true ||
-		key.hyper === true ||
 		key.tab === true ||
 		key.escape === true ||
 		key.return === true ||

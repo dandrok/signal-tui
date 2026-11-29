@@ -1,5 +1,5 @@
 import wrapAnsi from "wrap-ansi";
-import { displayText } from "../display";
+import { displayInput } from "../display";
 import { clampBoundary, selectionRange, type TextBuffer } from "../text-edit";
 
 /**
@@ -8,7 +8,6 @@ import { clampBoundary, selectionRange, type TextBuffer } from "../text-edit";
  * Measures only a bounded window around `buffer.cursor` so pasting megabytes never scans the
  * full string, while guaranteeing the cursor and any active selection stay within `totalCells`.
  */
-
 export interface InputWindow {
 	readonly clippedLeft: boolean;
 	readonly clippedRight: boolean;
@@ -30,29 +29,25 @@ const SEGMENTER = new Intl.Segmenter("en", { granularity: "grapheme" });
 const WRAP_PROBE = { trim: false, hard: true, wordWrap: false } as const;
 
 function sanitizeCluster(raw: string): string {
-	if (raw.length === 1) {
-		const code = raw.charCodeAt(0);
-		if (code >= 0x20 && code <= 0x7e) {
-			return raw;
-		}
-		if (raw === "\n" || raw === "\r" || raw === "\t") {
-			return " ";
-		}
-	}
-	return displayText(raw).replace(/[\r\n\t]+/g, " ");
+	const code = raw.length === 1 ? raw.charCodeAt(0) : -1;
+	return code >= 0x20 && code <= 0x7e ? raw : displayInput(raw);
 }
 
-function clusterWidth(display: string): number {
-	if (display.length === 0) {
+/** Terminal cell width of a single-line display string, measured via `wrapAnsi`. */
+export function displayWidth(text: string): number {
+	if (text.length === 0) {
 		return 0;
 	}
-	if (display.length === 1) {
-		const code = display.charCodeAt(0);
-		if (code >= 0x20 && code <= 0x7e) {
-			return 1;
-		}
+	const code = text.length === 1 ? text.charCodeAt(0) : -1;
+	if (code >= 0x20 && code <= 0x7e) {
+		return 1;
 	}
-	return wrapAnsi(`${display}x`, 2, WRAP_PROBE).includes("\n") ? 2 : 1;
+	let width = 1;
+	const max = text.length * 2 + 2;
+	while (width <= max && wrapAnsi(`${text}x`, width, WRAP_PROBE).includes("\n")) {
+		width += 1;
+	}
+	return width - 1;
 }
 
 function measureSlice(text: string, sliceStart: number, sliceEnd: number): Cluster[] {
@@ -63,7 +58,7 @@ function measureSlice(text: string, sliceStart: number, sliceEnd: number): Clust
 			rawStart: sliceStart + index,
 			rawEnd: sliceStart + index + segment.length,
 			display,
-			width: clusterWidth(display),
+			width: displayWidth(display),
 		});
 	}
 	return clusters;
@@ -76,26 +71,36 @@ function chooseRange(
 	endCursorCells: number,
 	hasMoreBefore: boolean,
 	hasMoreAfter: boolean,
-): readonly [number, number] {
+): readonly [number, number, boolean, boolean] {
 	const prefix = new Array<number>(clusters.length + 1).fill(0);
 	for (let i = 0; i < clusters.length; i++) {
 		prefix[i + 1] = (prefix[i] ?? 0) + (clusters[i]?.width ?? 0);
 	}
+	const needsLeft = (s: number): boolean => s > 0 || hasMoreBefore;
+	const needsRight = (e: number): boolean => e < clusters.length || hasMoreAfter;
 	const cost = (s: number, e: number): number => {
 		const textW = (prefix[e] ?? 0) - (prefix[s] ?? 0);
-		const leftEllipsis = s > 0 || hasMoreBefore ? 1 : 0;
-		const rightEllipsis = e < clusters.length || hasMoreAfter ? 1 : 0;
 		const atEnd = e === clusters.length && !hasMoreAfter ? endCursorCells : 0;
-		return textW + leftEllipsis + rightEllipsis + atEnd;
+		return textW + (needsLeft(s) ? 1 : 0) + (needsRight(e) ? 1 : 0) + atEnd;
 	};
 
 	const atEnd = cursorIdx >= clusters.length;
 	let start = atEnd ? clusters.length : cursorIdx;
 	let end = atEnd ? clusters.length : cursorIdx + 1;
+	if (cost(start, end) > totalCells) {
+		const atEndCost = end === clusters.length && !hasMoreAfter ? endCursorCells : 0;
+		const baseW = (prefix[end] ?? 0) - (prefix[start] ?? 0) + atEndCost;
+		if (baseW > totalCells) {
+			return [start, start, true, false];
+		}
+		const keepL = needsLeft(start) && baseW + 1 <= totalCells;
+		const keepR = !keepL && needsRight(end) && baseW + 1 <= totalCells;
+		return [start, end, keepL, keepR];
+	}
+
 	const leftGoal = atEnd
 		? Math.max(0, totalCells - endCursorCells - 1)
 		: Math.floor(totalCells * 0.65);
-
 	while (
 		start > 0 &&
 		(prefix[cursorIdx] ?? 0) - (prefix[start - 1] ?? 0) <= leftGoal &&
@@ -112,14 +117,7 @@ function chooseRange(
 	while (end < clusters.length && cost(start, end + 1) <= totalCells) {
 		end += 1;
 	}
-	return [start, end];
-}
-
-function joinRange(clusters: readonly Cluster[], from: number, to: number): string {
-	return clusters
-		.slice(from, to)
-		.map((cluster) => cluster.display)
-		.join("");
+	return [start, end, needsLeft(start), needsRight(end)];
 }
 
 function clusterIndexAt(clusters: readonly Cluster[], offset: number): number {
@@ -137,56 +135,54 @@ export function inputWindow(buffer: TextBuffer, totalCells: number, isFocused = 
 	const budget = Math.max(64, cells * 12);
 	const sliceStart = clampBoundary(buffer.text, Math.max(0, buffer.cursor - budget));
 	const sliceEnd = clampBoundary(buffer.text, Math.min(buffer.text.length, buffer.cursor + budget));
-	const hasMoreBefore = sliceStart > 0;
-	const hasMoreAfter = sliceEnd < buffer.text.length;
 	const clusters = measureSlice(buffer.text, sliceStart, sliceEnd);
-
 	const cursorIdx =
 		buffer.cursor >= buffer.text.length ? clusters.length : clusterIndexAt(clusters, buffer.cursor);
 	const endCursorCells = isFocused && buffer.cursor >= buffer.text.length ? 1 : 0;
-	const [winStartIdx, winEndIdx] = chooseRange(
+	const [winStart, winEnd, clippedLeft, clippedRight] = chooseRange(
 		clusters,
 		cursorIdx,
 		cells,
 		endCursorCells,
-		hasMoreBefore,
-		hasMoreAfter,
+		sliceStart > 0,
+		sliceEnd < buffer.text.length,
 	);
-	const clippedLeft = winStartIdx > 0 || hasMoreBefore;
-	const clippedRight = winEndIdx < clusters.length || hasMoreAfter;
+	const join = (from: number, to: number): string =>
+		clusters
+			.slice(from, to)
+			.map((cluster) => cluster.display)
+			.join("");
 	const cursorAtEnd = isFocused && buffer.cursor >= buffer.text.length && !clippedRight;
-
 	const [selStart, selEnd] = selectionRange(buffer);
+
 	if (isFocused && selStart < selEnd) {
-		const visSelStart = Math.max(winStartIdx, clusterIndexAt(clusters, selStart));
-		const visSelEnd = Math.min(winEndIdx, clusterIndexAt(clusters, selEnd));
+		const visStart = Math.max(winStart, clusterIndexAt(clusters, selStart));
+		const visEnd = Math.min(winEnd, clusterIndexAt(clusters, selEnd));
 		return {
 			clippedLeft,
 			clippedRight,
-			before: joinRange(clusters, winStartIdx, visSelStart),
-			selected: joinRange(clusters, visSelStart, visSelEnd),
+			before: join(winStart, visStart),
+			selected: join(visStart, visEnd),
 			cursorChar: "",
-			after: joinRange(clusters, visSelEnd, winEndIdx),
+			after: join(visEnd, winEnd),
 			cursorAtEnd: false,
 		};
 	}
-
-	if (isFocused && cursorIdx < winEndIdx) {
+	if (isFocused && cursorIdx < winEnd) {
 		return {
 			clippedLeft,
 			clippedRight,
-			before: joinRange(clusters, winStartIdx, cursorIdx),
+			before: join(winStart, cursorIdx),
 			selected: "",
 			cursorChar: clusters[cursorIdx]?.display ?? "",
-			after: joinRange(clusters, cursorIdx + 1, winEndIdx),
+			after: join(cursorIdx + 1, winEnd),
 			cursorAtEnd: false,
 		};
 	}
-
 	return {
 		clippedLeft,
 		clippedRight,
-		before: joinRange(clusters, winStartIdx, winEndIdx),
+		before: join(winStart, winEnd),
 		selected: "",
 		cursorChar: "",
 		after: "",

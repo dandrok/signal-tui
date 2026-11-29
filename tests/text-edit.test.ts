@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { inputWindow } from "../src/domain/rows";
+import { displayWidth, inputWindow } from "../src/domain/rows";
 import {
+	clampBoundary,
 	deleteBackward,
 	deleteForward,
 	deleteToEnd,
@@ -151,7 +152,39 @@ describe("applyTextKey shortcuts", () => {
 		buf = applyTextKey(buf, "k", { ctrl: true }) ?? buf;
 		expect(buf).toEqual({ text: "alpha beta ", cursor: 11, anchor: 11 });
 	});
+	test("handles regional-indicator parity and long combining clusters across slice boundaries", () => {
+		const flags = `${"🇺🇸".repeat(19)}🏳️‍🌈`;
+		expect(flags.length).toBe(82);
+		expect(prevGraphemeOffset(flags, 82)).toBe(76);
+
+		const oddRi = "🇺".repeat(41);
+		expect(oddRi.length).toBe(82);
+		expect(prevGraphemeOffset(oddRi, 82)).toBe(80);
+
+		const longCluster = `a${"\u0301".repeat(80)}bc`;
+		expect(clampBoundary(longCluster, 70)).toBe(0);
+		expect(clampBoundary(longCluster, 81)).toBe(81);
+		expect(prevGraphemeOffset(longCluster, 81)).toBe(0);
+	});
+
+	test("rejects super and hyper modifiers before shortcuts while keeping ctrl+k", () => {
+		const buf = textBuffer("alpha beta", { cursor: 5, anchor: 5 });
+		expect(applyTextKey(buf, "k", { ctrl: true, super: true })).toBeNull();
+		expect(applyTextKey(buf, "k", { ctrl: true, hyper: true })).toBeNull();
+		expect(applyTextKey(buf, "", { leftArrow: true, super: true })).toBeNull();
+		expect(applyTextKey(buf, "k", { ctrl: true })).toEqual({
+			text: "alpha",
+			cursor: 5,
+			anchor: 5,
+		});
+	});
 });
+
+const windowWidth = (win: ReturnType<typeof inputWindow>): number =>
+	(win.clippedLeft ? 1 : 0) +
+	displayWidth(win.before + win.selected + win.cursorChar + win.after) +
+	(win.clippedRight ? 1 : 0) +
+	(win.cursorAtEnd ? 1 : 0);
 
 describe("inputWindow viewport", () => {
 	test("keeps cursor visible at start, middle, and end of long text", () => {
@@ -189,9 +222,31 @@ describe("inputWindow viewport", () => {
 		const win = inputWindow(textBuffer(draft, { cursor: 500_005, anchor: 500_005 }), 40, true);
 		const elapsedMs = (Bun.nanoseconds() - started) / 1e6;
 
+		const rendered = win.before + win.cursorChar + win.after;
 		expect(win.clippedLeft).toBe(true);
 		expect(win.clippedRight).toBe(true);
-		expect(win.before + win.cursorChar + win.after).toContain("MID");
+		expect(rendered).toContain("MID");
+		expect(windowWidth(win)).toBeLessThanOrEqual(40);
 		expect(elapsedMs).toBeLessThan(50);
+	});
+
+	test("preserves ZWJ emoji clusters and never exceeds narrow cell budgets", () => {
+		const family = "👨‍👩‍👧‍👦";
+		const win = inputWindow(textBuffer(`hi ${family} ok`, { cursor: 3, anchor: 3 }), 12, true);
+		expect(win.cursorChar).toBe(family);
+		expect(displayWidth(family)).toBe(2);
+		expect(windowWidth(win)).toBeLessThanOrEqual(12);
+
+		for (const width of [1, 2, 3]) {
+			const narrowAscii = inputWindow(textBuffer("abc", { cursor: 1, anchor: 1 }), width, true);
+			expect(windowWidth(narrowAscii)).toBeLessThanOrEqual(width);
+
+			const narrowEmoji = inputWindow(
+				textBuffer(`a${family}b`, { cursor: 1, anchor: 1 }),
+				width,
+				true,
+			);
+			expect(windowWidth(narrowEmoji)).toBeLessThanOrEqual(width);
+		}
 	});
 });
