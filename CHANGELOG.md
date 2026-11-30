@@ -6,6 +6,19 @@ Notable changes, newest first. This file starts at 0.1.0 — earlier versions ar
 `0.6.0` is the release where the terminal becomes the app's: it takes the screen over the way
 lazygit does, and the thread starts looking like a conversation rather than a log.
 
+## [0.9.0](https://github.com/dandrok/signal-tui/compare/v0.8.0...v0.9.0) (2026-11-29)
+
+
+### Added
+
+* **emoji:** add inline colon completion in composer and edit prompt ([2c774a3](https://github.com/dandrok/signal-tui/commit/2c774a374f195a9fd5f43845f5acfc8fde47b476))
+* **emoji:** inline colon completion in composer and edit prompt ([f4c34ae](https://github.com/dandrok/signal-tui/commit/f4c34aeee4ce9f81c8bb8a2b29558fe4446fa7c1))
+
+
+### Fixed
+
+* **emoji:** keep dismissed state mid-token and hide stale edit hint ([99fc7a0](https://github.com/dandrok/signal-tui/commit/99fc7a03d0c84c801ecf7026e3c1af1ea2020292))
+
 ## [0.8.0](https://github.com/dandrok/signal-tui/compare/v0.7.1...v0.8.0) (2026-11-29)
 
 
