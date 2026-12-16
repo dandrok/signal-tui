@@ -1,6 +1,39 @@
 import { accessSync, constants, existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname } from "node:path";
-import type { CommandResult, CommandRunner, Probes } from "./types";
+import { normalizeUuid } from "../../domain/ids";
+import type { CommandResult, CommandRunner, LinkedAccount, Probes } from "./types";
+
+function parseListedAccounts(stdout: string): readonly LinkedAccount[] | null {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(stdout);
+	} catch {
+		return null;
+	}
+	if (!Array.isArray(parsed)) {
+		return null;
+	}
+	const accounts: LinkedAccount[] = [];
+	for (const entry of parsed) {
+		if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+			return null;
+		}
+		const { number, aci } = entry as Record<string, unknown>;
+		if (
+			(number !== undefined && number !== null && typeof number !== "string") ||
+			(aci !== undefined && aci !== null && typeof aci !== "string")
+		) {
+			return null;
+		}
+		const trimmedNumber = typeof number === "string" && number.trim() !== "" ? number.trim() : null;
+		const rawAci = typeof aci === "string" && aci.trim() !== "" ? aci.trim() : null;
+		const normalizedAci = rawAci === null ? null : (normalizeUuid(rawAci) ?? rawAci.toLowerCase());
+		if (trimmedNumber !== null || normalizedAci !== null) {
+			accounts.push({ number: trimmedNumber, aci: normalizedAci });
+		}
+	}
+	return accounts;
+}
 
 const unavailable = (): CommandResult => ({ code: 127, stdout: "", stderr: "" });
 
@@ -47,14 +80,11 @@ export async function collectProbes(
 	const signalCliError =
 		signalCli.code === 0 || missing ? null : (firstLine(output) ?? `exit code ${signalCli.code}`);
 
-	let accounts: readonly string[] | null = null;
+	let accounts: readonly LinkedAccount[] | null = null;
 	if (options.account !== undefined && signalCli.code === 0) {
-		const listed = await runner.run(["signal-cli", "listAccounts"]);
+		const listed = await runner.run(["signal-cli", "--output=json", "listAccounts"]);
 		if (listed.code === 0) {
-			accounts = listed.stdout
-				.split("\n")
-				.map((line) => line.trim())
-				.filter((line) => line.startsWith("+"));
+			accounts = parseListedAccounts(listed.stdout);
 		}
 	}
 

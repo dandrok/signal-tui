@@ -9,14 +9,20 @@ export interface CommandRunner {
 	run(argv: readonly string[]): Promise<CommandResult>;
 }
 
+/** One linked account returned by `signal-cli --output=json listAccounts`. */
+export interface LinkedAccount {
+	readonly number: string | null;
+	readonly aci: string | null;
+}
+
 export interface Probes {
 	readonly bunVersion: string;
 	readonly signalCliVersion: string | null;
 	/** Why `signal-cli --version` failed, when it ran but did not succeed. */
 	readonly signalCliError: string | null;
 	readonly javaVersion: string | null;
-	/** Account numbers reported by `signal-cli listAccounts`, or null if it failed. */
-	readonly accounts: readonly string[] | null;
+	/** Linked accounts reported by `signal-cli --output=json listAccounts`, or null if it failed. */
+	readonly accounts: readonly LinkedAccount[] | null;
 	readonly dbWritable: boolean;
 	readonly dbPath: string;
 	/** True when the cache (if it exists) is readable by group or others. */

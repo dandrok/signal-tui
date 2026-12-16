@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { normalizeAccountId } from "../domain/ids";
 
 export type CliConfig =
 	| { readonly mode: "help" }
@@ -22,15 +23,12 @@ export interface ParseOptions {
 	readonly defaultDbPath: string;
 }
 
-const ACCOUNT_PATTERN = /^\+[1-9]\d{6,14}$/;
-
 export function assertAccount(value: string): string {
-	if (!ACCOUNT_PATTERN.test(value)) {
-		throw new UsageError(
-			`expected a number in international form like +48123456789, got: ${value}`,
-		);
+	const normalized = normalizeAccountId(value);
+	if (normalized === null) {
+		throw new UsageError(`expected a phone number like +48123456789 or an ACI UUID, got: ${value}`);
 	}
-	return value;
+	return normalized;
 }
 
 /**
@@ -165,7 +163,7 @@ Usage:
   signal-tui --help                        show this text
 
 Options:
-  --account <number>   account to act as; requires signal-cli on PATH
+  --account <number|aci>  account to act as; requires signal-cli on PATH
   --db <path>          cache location (default: $XDG_DATA_HOME/signal-tui/cache.db)
   --notify             desktop toast and bell for other threads (the default)
   --no-notify          same, switched off — for a pane nobody is looking at
