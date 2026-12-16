@@ -28,10 +28,10 @@ export async function sendText(
 	try {
 		({ timestamp } = await context.backend.sendMessage(conversationId, body, replyTo, file?.path));
 	} catch (error) {
-		await completeTyping(false);
+		void completeTyping(false).catch(() => undefined);
 		throw error;
 	}
-	await completeTyping(true);
+	void completeTyping(true).catch(() => undefined);
 
 	const sentAt = timestamp ?? Date.now();
 	// Signal never echoes our own message back, so its expiry has to come from the

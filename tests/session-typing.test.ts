@@ -3,6 +3,7 @@ import { createSession } from "../src/app/session";
 import { createOutgoingTyping, TYPING_REFRESH_MS } from "../src/app/session/outgoing-typing";
 import { TYPING_TTL_MS } from "../src/app/session/typing";
 import { FakeBackend, RecordingStore } from "./helpers/session-fakes";
+import { waitFor } from "./helpers/wait";
 
 /**
  * Typing lives in the session and nowhere else: no queue, no store, no cache. That is the whole
@@ -225,6 +226,7 @@ describe("outgoing typing in the session", () => {
 
 		sendGate.reject(new Error("send rejected"));
 		await expect(pendingSend).rejects.toThrow("send rejected");
+		await waitFor(() => backend.typingCalls.length === 2, "STOP emitted after send failure");
 		expect(backend.typingCalls).toEqual([
 			{ conversationId: CONVERSATION, isTyping: true },
 			{ conversationId: CONVERSATION, isTyping: false },
@@ -243,9 +245,12 @@ describe("outgoing typing in the session", () => {
 		sendGate.reject(new Error("send rejected"));
 
 		await expect(pendingSend).rejects.toThrow("send rejected");
+		// Flushes the typing queue and confirms only this explicit STOP runs, not one from send #1.
+		await session.sendTyping(CONVERSATION, false);
 		expect(backend.typingCalls).toEqual([
 			{ conversationId: CONVERSATION, isTyping: true },
 			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: false },
 		]);
 	});
 
@@ -274,18 +279,36 @@ describe("outgoing typing in the session", () => {
 	});
 
 	test("stopAll returns within stopTimeoutMs when an in-flight typing RPC stalls", async () => {
-		const stuck = Promise.withResolvers<void>();
+		const startEntered = Promise.withResolvers<void>();
+		const releaseStart = Promise.withResolvers<void>();
+		const calls: Array<{ conversationId: string; isTyping: boolean }> = [];
 		const outgoing = createOutgoingTyping({
 			now: () => 1_000,
-			send: () => stuck.promise,
+			send: async (conversationId, isTyping) => {
+				calls.push({ conversationId, isTyping });
+				if (isTyping) {
+					startEntered.resolve();
+					await releaseStart.promise;
+				}
+			},
 			record: () => undefined,
 			stopTimeoutMs: 20,
 		});
 
 		void outgoing.update(CONVERSATION, true);
+		await startEntered.promise;
+		expect(calls).toEqual([{ conversationId: CONVERSATION, isTyping: true }]);
+
 		const startedAt = performance.now();
 		await outgoing.stopAll();
 		expect(performance.now() - startedAt).toBeLessThan(250);
-		stuck.resolve();
+		expect(calls).toEqual([{ conversationId: CONVERSATION, isTyping: true }]);
+
+		releaseStart.resolve();
+		await waitFor(() => calls.length === 2, "queued STOP after stalled START settles");
+		expect(calls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: false },
+		]);
 	});
 });
