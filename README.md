@@ -65,7 +65,7 @@ both. Install and verify `signal-cli` first; the TUI is useless without it.
 | You need | Why | Notes |
 |---|---|---|
 | **A Signal account on your phone** | this computer becomes a *linked device* | Signal → Settings → Linked devices |
-| **`signal-cli` 0.14+** on `PATH` | speaks the protocol | the GraalVM native build needs no Java |
+| **`signal-cli` 0.14.11+** on `PATH` | speaks the protocol | the GraalVM native build needs no Java |
 | **Bun 1.4.3+** | the TUI runs on Bun, not Node | `curl -fsSL https://bun.sh/install \| bash` |
 | **`qrencode`** | turns the link URI into a scannable code | both linking routes use it; no text fallback |
 
@@ -73,7 +73,7 @@ Step-by-step instructions for each platform, including verifying the `signal-cli
 download before you run it: **[SETUP.md](./SETUP.md)**.
 
 ```sh
-signal-cli --version     # must print 0.14.x or newer
+signal-cli --version     # must print 0.14.11 or newer
 ```
 
 Linking is a one-time step, and it always needs your phone: Signal shows a QR code
@@ -352,12 +352,10 @@ and its permissions. It runs from a clone *or* from the installed package direct
 the tarball ships `src/` and `package.json`. What it does **not** offer is a
 `signal-tui doctor` subcommand — only `signal-tui` itself is a global binary.
 
-The engine row compares against two different versions, because one of them is not
-enough. Below `0.14.0` is a **failure**: the commands this client drives did not exist.
-Below `0.14.9` — the release this build was actually written and read against — is a
-**warning**, since signal-cli tracks a protocol that moves and releases a few months old
-stop working; it may answer today and fail next week. Above it is fine but untested, and
-the row says which of those you are looking at rather than a bare tick.
+The engine row checks against `0.14.11` (the minimum supported and verified release).
+Below `0.14.11` is a **failure**: signal-cli tracks a protocol that moves and older
+releases stop working or lack required fixes. Above it is fine (untested), and the row
+says which of those you are looking at rather than a bare tick.
 
 ## From source
 

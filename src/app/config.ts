@@ -159,6 +159,6 @@ Settings, standing preferences (flag > env > file > default):
   "engineArgs" — engine arguments must be options of signal-cli itself, since they are
   placed before its subcommand
 
-Live mode needs signal-cli 0.14+ on PATH, linked to your phone.
+Live mode needs signal-cli 0.14.11+ on PATH, linked to your phone.
 Setup guide: https://github.com/dandrok/signal-tui/blob/main/SETUP.md
 From a clone, diagnostics: bun run doctor -- --account +481****6789`;

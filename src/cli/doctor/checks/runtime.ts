@@ -17,11 +17,10 @@ import {
  * successful version check does not reveal which build is installed, so absent java proves a
  * native build and present java proves nothing.
  *
- * The engine check carries two facts, because one of them is a lie on its own. `>= 0.14.0` says
- * the commands this client uses existed once; it does not say they still answer. signal-cli
- * tracks a protocol that moves, and a release a few months old stops working — so the row also
- * knows which release this build was written against, and says when the installed one is behind
- * it. Older than the baseline is still a failure, older than the verified release is a warning,
+ * The engine check carries two facts, because one of them is a lie on its own. `>= 0.14.11` says
+ * the commands and protocol behavior this client depends on exist; tracking the verified release
+ * alongside it also flags when the installed binary is behind an updated baseline. Older than
+ * the floor is a failure, older than the verified release (when ahead of the floor) is a warning,
  * newer is fine but untested, and the hint says which of those you are looking at.
  */
 export function runtimeChecks(probes: Probes): readonly Check[] {
@@ -46,7 +45,7 @@ function signalCliCheck(probes: Probes): Check {
 					name: "signal-cli",
 					status: "fail",
 					detail: "not found on PATH",
-					hint: "install signal-cli 0.14 or newer: https://github.com/AsamK/signal-cli#installation",
+					hint: `install signal-cli ${MINIMUM_SIGNAL_CLI.join(".")} or newer: https://github.com/AsamK/signal-cli#installation`,
 				}
 			: {
 					name: "signal-cli",
@@ -61,7 +60,7 @@ function signalCliCheck(probes: Probes): Check {
 		return {
 			name: "signal-cli",
 			status: "fail",
-			detail: `${reported} is older than ${MINIMUM_SIGNAL_CLI.slice(0, 2).join(".")}`,
+			detail: `${reported} is older than ${MINIMUM_SIGNAL_CLI.join(".")}`,
 			hint: "upgrade: releases older than ~3 months stop working as Signal changes",
 		};
 	}

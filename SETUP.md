@@ -9,7 +9,7 @@ linked device by itself. `signal-cli` does both, so it comes first.
 | # | What | Needed for |
 |---|---|---|
 | 1 | Bun 1.4.3+ | running `signal-tui` at all |
-| 2 | `signal-cli` 0.14+ | live mode: talking to Signal |
+| 2 | `signal-cli` 0.14.11+ | live mode: talking to Signal |
 | 3 | `qrencode` | linking: it is what turns the URI into something a phone can scan |
 | 4 | Linking this computer | live mode: a device on your account |
 
@@ -39,11 +39,11 @@ Java runtime, and it starts faster.
 ### Download and verify
 
 Releases are at <https://github.com/AsamK/signal-cli/releases>. Pick the latest
-version — `0.14.9` here — and verify the archive against the signature AsamK
+version — `0.14.11` or newer — and verify the archive against the signature AsamK
 publishes before running it:
 
 ```sh
-VERSION=0.14.9
+VERSION=0.14.11
 BASE="https://github.com/AsamK/signal-cli/releases/download/v$VERSION"
 curl -LO "$BASE/signal-cli-$VERSION-Linux-native.tar.gz"
 curl -LO "$BASE/signal-cli-$VERSION-Linux-native.tar.gz.asc"
@@ -81,11 +81,11 @@ ln -sf ~/.local/opt/signal-cli-$VERSION/signal-cli ~/.local/bin/signal-cli
 signal-cli --version
 ```
 
-On Arch, the AUR package tracks the same version if you would rather have a
-package: `signal-cli` in `yay`/`paru` (`0.14.9-1`, ~35 votes). Check what it
+On Arch, the AUR package tracks upstream if you would rather have a
+package: `signal-cli` in `yay`/`paru` (ensure it is `0.14.11` or newer). Check what it
 installs before trusting it the same way you would the archive.
 
-**JVM build instead?** `0.14.9` needs **Java 25** or newer on `PATH` — its README says
+**JVM build instead?** `0.14.11` needs **Java 25** or newer on `PATH` — its README says
 "at least JRE 25", so 21 compiles nothing and runs nothing here:
 
 ```sh

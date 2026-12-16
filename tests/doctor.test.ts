@@ -12,7 +12,7 @@ import {
 
 const probes = (overrides: Partial<Probes> = {}): Probes => ({
 	bunVersion: "1.4.4",
-	signalCliVersion: "signal-cli 0.14.9",
+	signalCliVersion: "signal-cli 0.14.11",
 	signalCliError: null,
 	javaVersion: 'openjdk version "25.0.1" 2026-09-16',
 	accounts: ["+48123456789"],
@@ -29,7 +29,7 @@ const find = (checks: readonly Check[], name: string): Check | undefined =>
 describe("parseVersion / atLeast", () => {
 	test("reads a version out of noisy output", () => {
 		expect(parseVersion('openjdk version "21.0.4" 2026-07-16')).toEqual([21, 0, 4]);
-		expect(parseVersion("signal-cli 0.14.9")).toEqual([0, 14, 9]);
+		expect(parseVersion("signal-cli 0.14.11")).toEqual([0, 14, 11]);
 	});
 
 	test("returns null when there is no version", () => {
@@ -68,7 +68,7 @@ describe("evaluateChecks", () => {
 		const signalCli = find(checks, "signal-cli");
 
 		expect(signalCli?.status).toBe("fail");
-		expect(signalCli?.hint).toContain("install signal-cli");
+		expect(signalCli?.hint).toContain("install signal-cli 0.14.11 or newer");
 	});
 
 	test("distinguishes a broken install from a missing one", () => {
@@ -86,28 +86,13 @@ describe("evaluateChecks", () => {
 		expect(missing?.detail).toBe("not found on PATH");
 	});
 
-	test("rejects a signal-cli older than the supported baseline", () => {
-		const check = find(
-			evaluateChecks(probes({ signalCliVersion: "signal-cli 0.13.9" }), {}),
-			"signal-cli",
-		);
+	test("rejects a signal-cli older than the 0.14.11 hard floor", () => {
+		for (const version of ["signal-cli 0.13.9", "signal-cli 0.14.9", "signal-cli 0.14.10"]) {
+			const check = find(evaluateChecks(probes({ signalCliVersion: version }), {}), "signal-cli");
 
-		expect(check?.status).toBe("fail");
-		expect(check?.detail).toContain("older than 0.14");
-	});
-
-	test("warns about an engine older than the release this build was verified against", () => {
-		// Above the floor and still a problem: 0.14.0 answers today and stops answering when
-		// Signal moves. A row that only says "ok, newer than 0.14.0" is the lie this fixes.
-		const check = find(
-			evaluateChecks(probes({ signalCliVersion: "signal-cli 0.14.2" }), {}),
-			"signal-cli",
-		);
-
-		expect(check?.status).toBe("warn");
-		expect(check?.detail).toContain("0.14.2");
-		expect(check?.detail).toContain(VERIFIED_SIGNAL_CLI.join("."));
-		expect(check?.hint).toContain("three months");
+			expect(check?.status).toBe("fail");
+			expect(check?.detail).toContain("older than 0.14.11");
+		}
 	});
 
 	test("says nothing extra when the engine is the release it was verified against", () => {
@@ -247,14 +232,14 @@ describe("collectProbes", () => {
 	test("reads versions and filters the account list", async () => {
 		const probes_ = await collectProbes(
 			runner({
-				"signal-cli --version": { code: 0, stdout: "signal-cli 0.14.9\n", stderr: "" },
+				"signal-cli --version": { code: 0, stdout: "signal-cli 0.14.11\n", stderr: "" },
 				"java -version": { code: 0, stdout: "", stderr: 'openjdk version "25.0.1" 2026-09-16\n' },
 				"signal-cli listAccounts": { code: 0, stdout: "+48123456789\n+48999999999\n", stderr: "" },
 			}),
 			{ account: "+48123456789", dbPath: "/tmp/signal-tui-probe/cache.db", bunVersion: "1.4.4" },
 		);
 
-		expect(probes_.signalCliVersion).toBe("signal-cli 0.14.9");
+		expect(probes_.signalCliVersion).toBe("signal-cli 0.14.11");
 		expect(probes_.javaVersion).toContain("25.0.1");
 		expect(probes_.accounts).toEqual(["+48123456789", "+48999999999"]);
 		expect(probes_.dbWritable).toBe(true);

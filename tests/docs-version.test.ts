@@ -49,8 +49,8 @@ test("a status line names no version, however the two are written together", () 
 	// A version the page may name because it is not ours stays allowed, and so does a status
 	// label on its own — the ban is the conjunction of the two, nothing more.
 	const allowed = [
-		"Below `0.14.9` is a failure",
-		"`signal-cli` 0.14.9 is the floor",
+		"Below `0.14.11` is a failure",
+		"`signal-cli` 0.14.11 is the floor",
 		"settled status: unchanged",
 	];
 	for (const line of allowed) expect(statusVersionsIn(line)).toEqual([]);
