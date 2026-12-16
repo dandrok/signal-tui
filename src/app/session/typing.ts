@@ -66,3 +66,78 @@ export function createTyping(now: () => number): TypingState {
 		authorIn: (conversationId) => live(conversationId)?.author ?? null,
 	};
 }
+
+/** How long before active typing re-emits STARTED so peers do not let our indicator expire. */
+export const TYPING_REFRESH_MS = 6_000;
+
+export interface OutgoingTypingDeps {
+	readonly now: () => number;
+	readonly send: (conversationId: ConversationId, isTyping: boolean) => Promise<void>;
+	readonly record: (error: unknown) => void;
+}
+
+export interface OutgoingTyping {
+	/** Sends STARTED (throttled within `TYPING_REFRESH_MS`) or clears an active indicator with STOP. */
+	readonly update: (conversationId: ConversationId, isTyping: boolean) => Promise<void>;
+	/** Drops active state when a message is sent so trailing drafts do not emit STOP after send. */
+	readonly clearSent: (conversationId: ConversationId) => void;
+	/** Sends a best-effort STOP for whichever conversation is active (used during shutdown). */
+	readonly stopAll: () => Promise<void>;
+}
+
+/**
+ * Throttles outgoing typing notifications without blocking the session write queue or throwing
+ * transient protocol errors back into the UI composer.
+ */
+export function createOutgoingTyping(deps: OutgoingTypingDeps): OutgoingTyping {
+	let active: { conversationId: ConversationId; lastSentAt: number } | null = null;
+
+	const emit = async (conversationId: ConversationId, isTyping: boolean): Promise<void> => {
+		try {
+			await deps.send(conversationId, isTyping);
+		} catch (error) {
+			deps.record(error instanceof Error ? `typing: ${error.message}` : String(error));
+		}
+	};
+
+	return {
+		update: async (conversationId, isTyping) => {
+			if (!isTyping) {
+				if (active === null || active.conversationId !== conversationId) {
+					return;
+				}
+				active = null;
+				await emit(conversationId, false);
+				return;
+			}
+			const timestamp = deps.now();
+			if (active !== null && active.conversationId === conversationId) {
+				if (timestamp - active.lastSentAt < TYPING_REFRESH_MS) {
+					return;
+				}
+				active = { conversationId, lastSentAt: timestamp };
+				await emit(conversationId, true);
+				return;
+			}
+			const previous = active?.conversationId ?? null;
+			active = { conversationId, lastSentAt: timestamp };
+			if (previous !== null) {
+				await emit(previous, false);
+			}
+			await emit(conversationId, true);
+		},
+		clearSent: (conversationId) => {
+			if (active !== null && active.conversationId === conversationId) {
+				active = null;
+			}
+		},
+		stopAll: async () => {
+			if (active === null) {
+				return;
+			}
+			const current = active.conversationId;
+			active = null;
+			await emit(current, false);
+		},
+	};
+}

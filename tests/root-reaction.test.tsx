@@ -43,6 +43,7 @@ const fakeSession = (): {
 			send: async () => undefined,
 			markRead: async () => undefined,
 			typingIn: () => null,
+			sendTyping: async () => undefined,
 			react: async (conversationId, target, emoji, isRemove = false) => {
 				reactions.push({ conversationId, target, emoji, isRemove });
 			},

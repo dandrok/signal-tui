@@ -23,6 +23,7 @@ export async function sendText(
 	replyTo?: ReplyTarget,
 	file?: SentFile,
 ): Promise<void> {
+	context.clearSentTyping(conversationId);
 	const { timestamp } = await context.backend.sendMessage(
 		conversationId,
 		body,

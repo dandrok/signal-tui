@@ -102,6 +102,7 @@ describe("cursor editing across modes", () => {
 			},
 			markRead: async () => undefined,
 			typingIn: () => null,
+			sendTyping: async () => undefined,
 			react: async () => undefined,
 			edit: async (_cid, target, body) => {
 				edits.push({ target, body });

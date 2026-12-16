@@ -46,6 +46,7 @@ const fakeSession = (): Session => ({
 	) => undefined,
 	markRead: async () => undefined,
 	typingIn: () => null,
+	sendTyping: async () => undefined,
 	react: async () => undefined,
 	edit: async () => undefined,
 	remove: async () => undefined,

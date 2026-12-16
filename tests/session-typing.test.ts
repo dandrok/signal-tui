@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createSession } from "../src/app/session";
-import { TYPING_TTL_MS } from "../src/app/session/typing";
+import { TYPING_REFRESH_MS, TYPING_TTL_MS } from "../src/app/session/typing";
 import { FakeBackend, RecordingStore } from "./helpers/session-fakes";
 
 /**
@@ -101,5 +101,84 @@ describe("typing in the session", () => {
 		expect(session.typingIn(CONVERSATION)).toBe("Mum");
 		expect(session.typingIn("uuid-dad")).toBe("Dad");
 		expect(session.typingIn("uuid-nobody")).toBeNull();
+	});
+});
+
+describe("outgoing typing in the session", () => {
+	test("throttles repeated STARTED updates until the refresh interval elapses", async () => {
+		const { session, backend, advance } = setup();
+
+		await session.sendTyping(CONVERSATION, true);
+		advance(TYPING_REFRESH_MS - 1);
+		await session.sendTyping(CONVERSATION, true);
+		expect(backend.typingCalls).toEqual([{ conversationId: CONVERSATION, isTyping: true }]);
+
+		advance(1);
+		await session.sendTyping(CONVERSATION, true);
+		expect(backend.typingCalls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: true },
+		]);
+	});
+
+	test("sends STOPPED once when clearing an active thread and ignores idle stops", async () => {
+		const { session, backend } = setup();
+
+		await session.sendTyping(CONVERSATION, false);
+		expect(backend.typingCalls).toEqual([]);
+
+		await session.sendTyping(CONVERSATION, true);
+		await session.sendTyping(CONVERSATION, false);
+		await session.sendTyping(CONVERSATION, false);
+		expect(backend.typingCalls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: false },
+		]);
+	});
+
+	test("stops the previous conversation before starting typing in a different one", async () => {
+		const { session, backend } = setup();
+
+		await session.sendTyping(CONVERSATION, true);
+		await session.sendTyping("uuid-dad", true);
+
+		expect(backend.typingCalls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: false },
+			{ conversationId: "uuid-dad", isTyping: true },
+		]);
+	});
+
+	test("suppresses trailing STOP after sending a message in that conversation", async () => {
+		const { session, backend } = setup();
+
+		await session.sendTyping(CONVERSATION, true);
+		await session.send(CONVERSATION, "on my way");
+		await session.sendTyping(CONVERSATION, false);
+		await session.stop();
+
+		expect(backend.typingCalls).toEqual([{ conversationId: CONVERSATION, isTyping: true }]);
+	});
+
+	test("flushes an explicit STOP on session shutdown", async () => {
+		const { session, backend } = setup();
+
+		await session.sendTyping(CONVERSATION, true);
+		await session.stop();
+
+		expect(backend.typingCalls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: false },
+		]);
+		expect(backend.stopped).toBe(1);
+	});
+
+	test("records typing errors without throwing back to the UI", async () => {
+		const { session, backend } = setup();
+		backend.failTyping = true;
+
+		await session.sendTyping(CONVERSATION, true);
+
+		expect(session.errors).toEqual(["typing: typing rejected"]);
 	});
 });
