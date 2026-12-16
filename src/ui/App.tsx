@@ -2,6 +2,7 @@ import { Box, Text, useApp, useInput } from "ink";
 import { useMemo } from "react";
 import type { Action, AppState } from "../app/state";
 import { activeEmojiTarget, conversationRows, pointedMessage } from "../app/state";
+import type { UpdateInfo } from "../app/update";
 import { displayLine } from "../domain/display";
 import { COMPOSER_HEIGHT, Composer, composerHeightFor } from "./Composer";
 import { ConversationList } from "./ConversationList";
@@ -13,6 +14,7 @@ import { frameLayout } from "./layout";
 import { MessagePane } from "./message-pane";
 import { PromptBar } from "./PromptBar";
 import { SearchPane } from "./SearchPane";
+import { UpdateBanner, updateBannerRows } from "./UpdateBanner";
 
 export interface AppProps {
 	readonly state: AppState;
@@ -25,13 +27,22 @@ export interface AppProps {
 	 * from the environment here, so the line and the launch answer the same question.
 	 */
 	readonly openRoot?: string | undefined;
+	/** Newer npm release when available, shown below the status line without shifting the frame. */
+	readonly updateInfo?: UpdateInfo | null | undefined;
 }
 
 /**
  * The layout, and nothing else: sizes, panes, the composer and the status line. What a key
  * does lives in `keys/`, what the line says in `hints.ts`.
  */
-export function App({ state, getState, dispatch, typing = null, openRoot }: AppProps) {
+export function App({
+	state,
+	getState,
+	dispatch,
+	typing = null,
+	openRoot,
+	updateInfo = null,
+}: AppProps) {
 	const { exit } = useApp();
 	const { columns, rows } = useTerminalSize();
 
@@ -85,7 +96,8 @@ export function App({ state, getState, dispatch, typing = null, openRoot }: AppP
 		state.prompt === null
 			? composerHeightFor(replyTo !== undefined, composerEmoji !== undefined)
 			: COMPOSER_HEIGHT + (promptEmoji === undefined ? 0 : 1);
-	const layout = frameLayout(columns, rows, statusText, composerHeight);
+	const bannerRows = updateInfo === null ? 0 : updateBannerRows(updateInfo.latestVersion, columns);
+	const layout = frameLayout(columns, rows, statusText, composerHeight, bannerRows);
 
 	return (
 		<Box flexDirection="column" width={columns} height={rows}>
@@ -144,6 +156,13 @@ export function App({ state, getState, dispatch, typing = null, openRoot }: AppP
 					</Text>
 				)}
 			</Box>
+			{updateInfo !== null && bannerRows > 0 ? (
+				<UpdateBanner
+					latestVersion={updateInfo.latestVersion}
+					columns={columns}
+					rows={bannerRows}
+				/>
+			) : null}
 		</Box>
 	);
 }
