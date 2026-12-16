@@ -6,6 +6,22 @@ Notable changes, newest first. This file starts at 0.1.0 — earlier versions ar
 `0.6.0` is the release where the terminal becomes the app's: it takes the screen over the way
 lazygit does, and the thread starts looking like a conversation rather than a log.
 
+## [0.10.0](https://github.com/dandrok/signal-tui/compare/v0.9.0...v0.10.0) (2026-12-16)
+
+
+### Added
+
+* add update check/command and require signal-cli &gt;= 0.14.11 ([9490aab](https://github.com/dandrok/signal-tui/commit/9490aab0930384fe10b794e46010f9c73435ce0f))
+* **cli:** add signal-tui update command ([819d8f6](https://github.com/dandrok/signal-tui/commit/819d8f6e3fcdfc7c506c151b51b5b6bbc5a5bc58))
+* **ui:** display available update banner in TUI ([2c1b285](https://github.com/dandrok/signal-tui/commit/2c1b2850929e3481eb8b616b8f1fc3d40a39231d))
+* **update:** add npm update checker, cache, and install detection ([d26c624](https://github.com/dandrok/signal-tui/commit/d26c6244b7794f5058a78583b9cb85ac0a82b7f1))
+
+
+### Fixed
+
+* apply CodeRabbit auto-fixes ([e0a7131](https://github.com/dandrok/signal-tui/commit/e0a7131fdfeff3d455baa64a42d220487fdd41af))
+* **doctor:** raise signal-cli hard floor to 0.14.11 ([16e1cef](https://github.com/dandrok/signal-tui/commit/16e1cefb2fb404cb3c4029896f8477f89ac57412))
+
 ## [0.9.0](https://github.com/dandrok/signal-tui/compare/v0.8.0...v0.9.0) (2026-11-29)
 
 
