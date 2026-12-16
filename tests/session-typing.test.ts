@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createSession } from "../src/app/session";
-import { TYPING_REFRESH_MS, TYPING_TTL_MS } from "../src/app/session/typing";
+import { createOutgoingTyping, TYPING_REFRESH_MS } from "../src/app/session/outgoing-typing";
+import { TYPING_TTL_MS } from "../src/app/session/typing";
 import { FakeBackend, RecordingStore } from "./helpers/session-fakes";
 
 /**
@@ -270,5 +271,21 @@ describe("outgoing typing in the session", () => {
 			{ conversationId: CONVERSATION, isTyping: true },
 			{ conversationId: CONVERSATION, isTyping: false },
 		]);
+	});
+
+	test("stopAll returns within stopTimeoutMs when an in-flight typing RPC stalls", async () => {
+		const stuck = Promise.withResolvers<void>();
+		const outgoing = createOutgoingTyping({
+			now: () => 1_000,
+			send: () => stuck.promise,
+			record: () => undefined,
+			stopTimeoutMs: 20,
+		});
+
+		void outgoing.update(CONVERSATION, true);
+		const startedAt = performance.now();
+		await outgoing.stopAll();
+		expect(performance.now() - startedAt).toBeLessThan(250);
+		stuck.resolve();
 	});
 });

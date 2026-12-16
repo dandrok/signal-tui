@@ -6,11 +6,12 @@ import { listContacts, startDirect } from "./direct";
 import { sendEdit } from "./edit";
 import { hideMessage } from "./hide";
 import { markReadConversation } from "./mark-read";
+import { createOutgoingTyping } from "./outgoing-typing";
 import { sendReaction } from "./react";
 import { removeMessage } from "./remove";
 import { sendText } from "./send";
 import type { IncomingNotice, SentFile, Session, SessionContext, SessionDeps } from "./types";
-import { createOutgoingTyping, createTyping } from "./typing";
+import { createTyping } from "./typing";
 
 /**
  * The session: one write queue, one redraw signal, one error log, and the use cases in
