@@ -6,6 +6,24 @@ Notable changes, newest first. This file starts at 0.1.0 — earlier versions ar
 `0.6.0` is the release where the terminal becomes the app's: it takes the screen over the way
 lazygit does, and the thread starts looking like a conversation rather than a log.
 
+## [0.11.0](https://github.com/dandrok/signal-tui/compare/v0.10.1...v0.11.0) (2026-12-16)
+
+
+### Added
+
+* **backend:** add sendTyping to SignalBackend and adapters ([03602f8](https://github.com/dandrok/signal-tui/commit/03602f881b7c59b17fdaa1f43e99b435eb4dae31))
+* **session:** add throttled outgoing typing notifications ([6e825e3](https://github.com/dandrok/signal-tui/commit/6e825e3557d16badde3e0a3a425f37604dfae6a8))
+* **typing:** send outgoing typing indicators ([737f4c8](https://github.com/dandrok/signal-tui/commit/737f4c8f3d2e27c152c99ad91174ec0d08b90803))
+* **ui:** emit outgoing typing indicators from composer ([90ceca7](https://github.com/dandrok/signal-tui/commit/90ceca7a3f6235459f028d7c9ad31f3f44f35fc2))
+
+
+### Fixed
+
+* **session:** avoid blocking sendText on typing cleanup ([649cd53](https://github.com/dandrok/signal-tui/commit/649cd53ff58aeb923d0aad953186f933ff6a0aa4))
+* **session:** bound shutdown wait and isolate outgoing-typing ([3c12015](https://github.com/dandrok/signal-tui/commit/3c12015c0ef76d01333e093a9f777f491159ba83))
+* **session:** flush pending-send typing state on shutdown ([778fb47](https://github.com/dandrok/signal-tui/commit/778fb475cf6009831cacaf9ab367ca9d1c4a17ca))
+* **session:** serialize outgoing typing switches and stop on failed sends ([e725340](https://github.com/dandrok/signal-tui/commit/e72534058372e5cee1f45f73f2c23e0d678c4e60))
+
 ## [0.10.1](https://github.com/dandrok/signal-tui/compare/v0.10.0...v0.10.1) (2026-12-16)
 
 
