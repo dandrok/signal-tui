@@ -17,6 +17,7 @@ import {
 	resolveSettings,
 	SettingsError,
 } from "./app/settings";
+import { runUpdateCommand } from "./app/update";
 import { defaultOpenContext } from "./app/usecases/open";
 import { VERSION } from "./app/version";
 import { takeOverScreen } from "./cli/alternate-screen";
@@ -66,6 +67,10 @@ if (config.mode === "help") {
 if (config.mode === "version") {
 	console.log(`signal-tui ${VERSION}`);
 	process.exit(0);
+}
+
+if (config.mode === "update") {
+	process.exit(await runUpdateCommand(config.json));
 }
 
 interface Running {
