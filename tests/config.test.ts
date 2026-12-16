@@ -85,8 +85,35 @@ describe("parseArgs", () => {
 		expect(() => parse(["update", "--account", "+48123456789"])).toThrow(UsageError);
 	});
 
+	test("accepts ACI UUIDs and canonicalizes uppercase or dashless forms", () => {
+		const canonical = "a6b28482-2e32-83d0-7f23-91360a4c2b91";
+		for (const input of [
+			canonical,
+			"A6B28482-2E32-83D0-7F23-91360A4C2B91",
+			"A6B284822E3283D07F2391360A4C2B91",
+		]) {
+			expect(parse(["--account", input])).toEqual({
+				mode: "live",
+				account: canonical,
+				dbPath: "/tmp/cache.db",
+			});
+		}
+		expect(parse(["--account=a6b284822e3283d07f2391360a4c2b91"])).toEqual({
+			mode: "live",
+			account: canonical,
+			dbPath: "/tmp/cache.db",
+		});
+	});
+
 	test("rejects a malformed account", () => {
-		for (const bad of ["48123456789", "+48abc", "+", ""]) {
+		for (const bad of [
+			"48123456789",
+			"+48abc",
+			"+",
+			"",
+			"--------------------------------",
+			"a6b28482-2e32-83d0-7f23-91360a4c2b9",
+		]) {
 			expect(() => parse(["--account", bad])).toThrow(UsageError);
 		}
 	});

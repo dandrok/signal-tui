@@ -119,7 +119,7 @@ signal-tui --account +48123456789
 
 | Flag | Meaning |
 |---|---|
-| `--account <number>` | the linked account to act as |
+| `--account <number or aci>` | the linked account to act as |
 | `--db <path>` | cache location (default `$XDG_DATA_HOME/signal-tui/cache.db`, else `~/.local/share/signal-tui/cache.db`) |
 | `--notify` / `--no-notify` | desktop toast and bell for a message in another thread (on by default) |
 | `--ignore-attachments` | do not download the files that arrive with messages |
