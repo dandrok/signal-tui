@@ -46,6 +46,7 @@ demo/demo.tape` from the repo root — so it can be re-shot when the interface c
 npm i -g signal-tui       # the bin is run by bun, so Bun must be on PATH
 signal-tui --version
 signal-tui --demo         # built-in sample data: no account, no signal-cli
+signal-tui update         # check npm and upgrade using your JS package manager
 ```
 
 `--demo` is the honest first step: it shows the interface without touching your
@@ -121,6 +122,7 @@ signal-tui --account +48123456789
 | `--notify` / `--no-notify` | desktop toast and bell for a message in another thread (on by default) |
 | `--ignore-attachments` | do not download the files that arrive with messages |
 | `--demo` | sample data, no account — the thread answers you |
+| `update [--json]` | check npm for a newer version and upgrade (`--json` prints status only) |
 | `--version`, `--help` | what they say |
 
 The first sync fills the cache with what your account can see. History from before
@@ -331,8 +333,11 @@ sender chose must never be able to make this client run something.
   (including the 8-bit C1 forms), bidi overrides and zero-width characters at the
   display boundary: a message cannot recolour the pane, hide its own text, or
   reorder what it says.
-- This project makes **no network calls**. It talks to `signal-cli` over stdio, and
-  Signal's servers see exactly what they would see for any linked device.
+- Messaging makes **no network calls** from this client: it talks to `signal-cli` over
+  stdio, and Signal's servers see exactly what they would see for any linked device. On
+  interactive startup, `signal-tui` checks `registry.npmjs.org/signal-tui/latest` at most
+  once every 24 hours (cached under `$XDG_CACHE_HOME/signal-tui/update-check.json`); set
+  `NO_UPDATE_NOTIFIER=1` or `SIGNAL_TUI_NO_UPDATE_CHECK=1` to disable update checks.
 - Remove the device any time under **Signal → Settings → Linked devices**.
 
 ## Troubleshooting
@@ -345,6 +350,8 @@ sender chose must never be able to make this client run something.
 | `ExceptionInInitializerError`, `No space left on device` | signal-cli unpacks libsignal into `/tmp` | `JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=/roomy/dir" signal-cli listAccounts` (JVM build; swap in the command you run) |
 | messages arrive but the pane is empty | cache opened elsewhere | check `--db`; the cache is per path |
 | several `signal-tui` windows | one `signal-cli` per account | run one TUI at a time |
+| `signal-tui update` does not auto-install | running from git, `bunx`/`npx`, Homebrew, or Nix | run the printed upgrade command yourself |
+| disable update banner | 24h check against npm registry | set `NO_UPDATE_NOTIFIER=1` or `SIGNAL_TUI_NO_UPDATE_CHECK=1` |
 
 `bun run doctor -- --account +48123456789` checks the engine, the account, the cache
 and its permissions. It runs from a clone *or* from the installed package directory
