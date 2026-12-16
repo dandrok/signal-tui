@@ -6,6 +6,20 @@ Notable changes, newest first. This file starts at 0.1.0 — earlier versions ar
 `0.6.0` is the release where the terminal becomes the app's: it takes the screen over the way
 lazygit does, and the thread starts looking like a conversation rather than a log.
 
+## [0.12.0](https://github.com/dandrok/signal-tui/compare/v0.11.0...v0.12.0) (2026-12-16)
+
+
+### Added
+
+* **cli:** accept and canonicalize ACI UUIDs for --account ([e1e29c3](https://github.com/dandrok/signal-tui/commit/e1e29c3debe68d8189c0aca46b3aa7d0060ba558))
+
+
+### Fixed
+
+* **cli,domain:** support ACI accounts, strict UUID normalization, and JSON listAccounts ([e3ffa2c](https://github.com/dandrok/signal-tui/commit/e3ffa2c69d89b6a9764ffced12241ff7193f8cf5))
+* **doctor:** parse --output=json listAccounts and match ACI accounts ([86375c5](https://github.com/dandrok/signal-tui/commit/86375c56fb228924cb39a1bcc59e21b1a7af9619))
+* **domain:** validate UUIDs strictly and normalize ACI accounts ([283719b](https://github.com/dandrok/signal-tui/commit/283719bb63984dce5547b60955d4eb42bf2edf28))
+
 ## [0.11.0](https://github.com/dandrok/signal-tui/compare/v0.10.1...v0.11.0) (2026-12-16)
 
 
