@@ -286,4 +286,27 @@ describe("mapEnvelope", () => {
 			typing: null,
 		});
 	});
+
+	test("resolves inline mentions in incoming messages and sent sync transcripts", () => {
+		const incoming = mapEnvelope(
+			withData({
+				...groupData("ping \uFFFC"),
+				mentions: [{ start: 5, length: 1, name: "Bob", number: "+10000000002", uuid: "uuid-bob" }],
+			}),
+		);
+		expect(incoming.message?.body).toBe("ping @Bob");
+
+		const outgoing = mapEnvelope({
+			timestamp: 1,
+			syncMessage: {
+				sentMessage: {
+					timestamp: 5,
+					message: "hey \uFFFC!",
+					destinationUuid: "uuid-bob",
+					mentions: [{ start: 4, length: 1, number: "+10000000002", uuid: "uuid-bob" }],
+				},
+			},
+		});
+		expect(outgoing.message?.body).toBe("hey @+10000000002!");
+	});
 });
