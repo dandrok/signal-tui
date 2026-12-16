@@ -1,4 +1,16 @@
-import type { Check, Probes } from "../types";
+import { normalizeAccountId } from "../../../domain/ids";
+import type { Check, LinkedAccount, Probes } from "../types";
+
+function matchesAccount(entry: LinkedAccount, target: string): boolean {
+	return entry.number === target || entry.aci === target;
+}
+
+function formatAccount(entry: LinkedAccount): string {
+	if (entry.number !== null && entry.aci !== null) {
+		return `${entry.number} (${entry.aci})`;
+	}
+	return entry.number ?? entry.aci ?? "unknown";
+}
 
 /**
  * The linked account, when one was asked for.
@@ -10,18 +22,19 @@ export function accountCheck(probes: Probes, account: string | undefined): reado
 	if (account === undefined) {
 		return [];
 	}
-	const linked = probes.accounts?.includes(account) ?? false;
+	const target = normalizeAccountId(account) ?? account;
+	const linked = probes.accounts?.some((entry) => matchesAccount(entry, target)) ?? false;
 	return [
 		{
 			name: "linked account",
 			status: linked ? "ok" : "fail",
 			detail: linked
-				? account
+				? target
 				: probes.accounts === null
 					? "could not list accounts"
 					: probes.accounts.length === 0
-						? `no accounts linked (wanted ${account})`
-						: `not linked (have ${probes.accounts.join(", ")})`,
+						? `no accounts linked (wanted ${target})`
+						: `not linked (have ${probes.accounts.map(formatAccount).join(", ")})`,
 			hint: linked ? undefined : "link it with: signal-cli link -n signal-tui",
 		},
 	];

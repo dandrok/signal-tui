@@ -15,7 +15,7 @@ const probes = (overrides: Partial<Probes> = {}): Probes => ({
 	signalCliVersion: "signal-cli 0.14.11",
 	signalCliError: null,
 	javaVersion: 'openjdk version "25.0.1" 2026-09-16',
-	accounts: ["+48123456789"],
+	accounts: [{ number: "+48123456789", aci: "a6b28482-2e32-83d0-7f23-91360a4c2b91" }],
 	dbWritable: true,
 	dbExposed: false,
 	dbDirExposed: false,
@@ -168,8 +168,29 @@ describe("evaluateChecks", () => {
 		expect(java?.hint).toContain("25");
 	});
 
+	test("matches a linked phone-numberless ACI account and normalizes input casing/dashes", () => {
+		const checks = evaluateChecks(
+			probes({ accounts: [{ number: null, aci: "a6b28482-2e32-83d0-7f23-91360a4c2b91" }] }),
+			{ account: "A6B284822E3283D07F2391360A4C2B91" },
+		);
+		const linked = find(checks, "linked account");
+
+		expect(linked?.status).toBe("ok");
+		expect(linked?.detail).toBe("a6b28482-2e32-83d0-7f23-91360a4c2b91");
+	});
+
+	test("matches a linked phone account when queried by its ACI", () => {
+		const checks = evaluateChecks(probes(), {
+			account: "a6b28482-2e32-83d0-7f23-91360a4c2b91",
+		});
+		const linked = find(checks, "linked account");
+
+		expect(linked?.status).toBe("ok");
+		expect(linked?.detail).toBe("a6b28482-2e32-83d0-7f23-91360a4c2b91");
+	});
+
 	test("fails when the account is not linked", () => {
-		const checks = evaluateChecks(probes({ accounts: ["+48999999999"] }), {
+		const checks = evaluateChecks(probes({ accounts: [{ number: "+48999999999", aci: null }] }), {
 			account: "+48123456789",
 		});
 		const linked = find(checks, "linked account");
@@ -177,6 +198,23 @@ describe("evaluateChecks", () => {
 		expect(linked?.status).toBe("fail");
 		expect(linked?.detail).toContain("+48999999999");
 		expect(linked?.hint).toContain("signal-cli link");
+	});
+
+	test("includes both number and ACI in mismatch detail when available", () => {
+		const checks = evaluateChecks(
+			probes({
+				accounts: [
+					{ number: "+48999999999", aci: "11111111-1111-1111-1111-111111111111" },
+					{ number: null, aci: "22222222-2222-2222-2222-222222222222" },
+				],
+			}),
+			{ account: "+48123456789" },
+		);
+		const linked = find(checks, "linked account");
+
+		expect(linked?.status).toBe("fail");
+		expect(linked?.detail).toContain("+48999999999 (11111111-1111-1111-1111-111111111111)");
+		expect(linked?.detail).toContain("22222222-2222-2222-2222-222222222222");
 	});
 
 	test("reports an unreadable account list distinctly from an empty one", () => {
@@ -234,14 +272,24 @@ describe("collectProbes", () => {
 			runner({
 				"signal-cli --version": { code: 0, stdout: "signal-cli 0.14.11\n", stderr: "" },
 				"java -version": { code: 0, stdout: "", stderr: 'openjdk version "25.0.1" 2026-09-16\n' },
-				"signal-cli listAccounts": { code: 0, stdout: "+48123456789\n+48999999999\n", stderr: "" },
+				"signal-cli --output=json listAccounts": {
+					code: 0,
+					stdout: JSON.stringify([
+						{ number: "+48123456789", aci: "a6b28482-2e32-83d0-7f23-91360a4c2b91" },
+						{ number: null, aci: "B1C2D3E45F6047898ABCDEF012345678" },
+					]),
+					stderr: "",
+				},
 			}),
 			{ account: "+48123456789", dbPath: "/tmp/signal-tui-probe/cache.db", bunVersion: "1.4.4" },
 		);
 
 		expect(probes_.signalCliVersion).toBe("signal-cli 0.14.11");
 		expect(probes_.javaVersion).toContain("25.0.1");
-		expect(probes_.accounts).toEqual(["+48123456789", "+48999999999"]);
+		expect(probes_.accounts).toEqual([
+			{ number: "+48123456789", aci: "a6b28482-2e32-83d0-7f23-91360a4c2b91" },
+			{ number: null, aci: "b1c2d3e4-5f60-4789-8abc-def012345678" },
+		]);
 		expect(probes_.dbWritable).toBe(true);
 	});
 
@@ -263,7 +311,7 @@ describe("collectProbes", () => {
 		const probes_ = await collectProbes(
 			{
 				async run(argv) {
-					if (argv.join(" ") === "signal-cli listAccounts") {
+					if (argv.join(" ") === "signal-cli --output=json listAccounts") {
 						listed = true;
 					}
 					return { code: 127, stdout: "", stderr: "" };
@@ -277,5 +325,33 @@ describe("collectProbes", () => {
 		expect(probes_.signalCliError).toBeNull();
 		expect(probes_.accounts).toBeNull();
 		expect(listed).toBe(false);
+	});
+
+	test("returns an empty account list for an empty JSON array", async () => {
+		const probes_ = await collectProbes(
+			runner({
+				"signal-cli --version": { code: 0, stdout: "signal-cli 0.14.11\n", stderr: "" },
+				"java -version": { code: 127, stdout: "", stderr: "" },
+				"signal-cli --output=json listAccounts": { code: 0, stdout: "[]\n", stderr: "" },
+			}),
+			{ account: "+48123456789", dbPath: "/tmp/signal-tui-probe4/cache.db", bunVersion: "1.4.4" },
+		);
+
+		expect(probes_.accounts).toEqual([]);
+	});
+
+	test("treats malformed or non-array listAccounts JSON as unreadable", async () => {
+		for (const badStdout of ["Number: +48123456789\n", "{}\n", '[{"number":123}]\n']) {
+			const probes_ = await collectProbes(
+				runner({
+					"signal-cli --version": { code: 0, stdout: "signal-cli 0.14.11\n", stderr: "" },
+					"java -version": { code: 127, stdout: "", stderr: "" },
+					"signal-cli --output=json listAccounts": { code: 0, stdout: badStdout, stderr: "" },
+				}),
+				{ account: "+48123456789", dbPath: "/tmp/signal-tui-probe5/cache.db", bunVersion: "1.4.4" },
+			);
+
+			expect(probes_.accounts).toBeNull();
+		}
 	});
 });
