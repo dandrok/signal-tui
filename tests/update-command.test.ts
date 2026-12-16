@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import pkg from "../package.json" with { type: "json" };
 import { runUpdateCommand, type UpdateCheckCache } from "../src/app/update";
 
 const capture = () => {
@@ -187,20 +188,43 @@ describe("runUpdateCommand", () => {
 		expect(bad.stdout.toString()).toBe("");
 	});
 
-	test("update ignores broken messaging settings in config.json while demo still refuses", () => {
+	test("update executes without loading broken messaging settings while demo refuses", () => {
 		const dir = mkdtempSync(join(tmpdir(), "signal-tui-broken-cfg-"));
 		try {
 			const cfgDir = join(dir, "signal-tui");
 			mkdirSync(cfgDir, { recursive: true });
 			writeFileSync(join(cfgDir, "config.json"), "{ not valid json");
 
-			const env = { ...process.env, XDG_CONFIG_HOME: dir };
-			const updateHelp = Bun.spawnSync(
-				[process.execPath, "run", "src/cli.tsx", "update", "--help"],
+			const preload = join(dir, "mock-fetch.ts");
+			writeFileSync(
+				preload,
+				[
+					"const realFetch = globalThis.fetch;",
+					"globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {",
+					'	const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;',
+					'	if (url === "https://registry.npmjs.org/signal-tui/latest") {',
+					'		return Promise.resolve(new Response(JSON.stringify({ version: "99.0.0" }), {',
+					'			status: 200, headers: { "content-type": "application/json" },',
+					"		}));",
+					"	}",
+					"	return realFetch(input, init);",
+					"}) as unknown as typeof fetch;",
+					"",
+				].join("\n"),
+			);
+
+			const env = { ...process.env, XDG_CONFIG_HOME: dir, XDG_CACHE_HOME: dir };
+			const updateRun = Bun.spawnSync(
+				[process.execPath, "run", "--preload", preload, "src/cli.tsx", "update", "--json"],
 				{ cwd: `${import.meta.dir}/..`, env, stdout: "pipe", stderr: "pipe" },
 			);
-			expect(updateHelp.exitCode).toBe(0);
-			expect(updateHelp.stderr.toString()).toBe("");
+			expect(updateRun.exitCode).toBe(0);
+			expect(updateRun.stderr.toString()).toBe("");
+			expect(JSON.parse(updateRun.stdout.toString())).toMatchObject({
+				currentVersion: pkg.version,
+				latestVersion: "99.0.0",
+				updateAvailable: true,
+			});
 
 			const demo = Bun.spawnSync([process.execPath, "run", "src/cli.tsx", "--demo"], {
 				cwd: `${import.meta.dir}/..`,

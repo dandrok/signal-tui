@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
 	detectInstallMethod,
 	fetchLatestVersion,
@@ -136,7 +136,21 @@ describe("update cache", () => {
 		expect(fresh).toEqual({ currentVersion: "0.9.0", latestVersion: "0.10.0" });
 		expect(fetches).toBe(0);
 
-		const offline = await refreshUpdateCache({
+		const offlineStale = await refreshUpdateCache({
+			currentVersion: "0.9.0",
+			cache: { lastCheckedAt: now - UPDATE_CHECK_TTL_MS, latestVersion: "0.10.0" },
+			now,
+			fetchLatest: async () => {
+				fetches++;
+				return null;
+			},
+			writeCache: (next) => written.push(next),
+		});
+		expect(offlineStale).toEqual({ currentVersion: "0.9.0", latestVersion: "0.10.0" });
+		expect(fetches).toBe(1);
+		expect(written).toHaveLength(0);
+
+		const offlineCold = await refreshUpdateCache({
 			currentVersion: "0.9.0",
 			cache: undefined,
 			now,
@@ -146,8 +160,8 @@ describe("update cache", () => {
 			},
 			writeCache: (next) => written.push(next),
 		});
-		expect(offline).toBeNull();
-		expect(fetches).toBe(1);
+		expect(offlineCold).toBeNull();
+		expect(fetches).toBe(2);
 		expect(written).toHaveLength(0);
 
 		const updated = await refreshUpdateCache({
@@ -161,7 +175,7 @@ describe("update cache", () => {
 			writeCache: (next) => written.push(next),
 		});
 		expect(updated).toEqual({ currentVersion: "0.9.0", latestVersion: "0.11.0" });
-		expect(fetches).toBe(2);
+		expect(fetches).toBe(3);
 		expect(written).toEqual([{ lastCheckedAt: now, latestVersion: "0.11.0" }]);
 	});
 });
@@ -279,9 +293,13 @@ describe("detectInstallMethod", () => {
 		).toBe("nix");
 
 		// Real repo checkout is detected as source via `.git` outside node_modules and names its path.
+		const repoRoot = resolve(import.meta.dir, "..");
+		const quotedRoot = /^[A-Za-z0-9_./:-]+$/.test(repoRoot)
+			? repoRoot
+			: `'${repoRoot.replaceAll("'", "'\\''")}'`;
 		const source = detectInstallMethod(`${import.meta.dir}/../src/cli.tsx`);
 		expect(source.kind).toBe("source");
-		expect(source.displayCommand).toMatch(/^cd .+signal-tui && git pull && bun install$/);
+		expect(source.displayCommand).toBe(`cd ${quotedRoot} && git pull && bun install`);
 
 		const spacedSource = detectInstallMethod(
 			"/home/u/my checkouts/signal-tui/src/cli.tsx",
