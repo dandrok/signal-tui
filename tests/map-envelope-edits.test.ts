@@ -109,4 +109,21 @@ describe("mapEnvelope edits", () => {
 
 		expect(mapped.edited).toBeNull();
 	});
+
+	test("resolves inline mentions in replacement edit text", () => {
+		const mapped = mapEnvelope(
+			envelope({
+				editMessage: {
+					targetSentTimestamp: 500,
+					dataMessage: {
+						timestamp: 900,
+						message: "fixed for \uFFFC",
+						mentions: [{ start: 10, length: 1, name: "Bob", uuid: "uuid-bob" }],
+					},
+				} as Envelope["editMessage"],
+			}),
+		);
+
+		expect(mapped.edited?.body).toBe("fixed for @Bob");
+	});
 });

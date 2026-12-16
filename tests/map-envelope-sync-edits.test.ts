@@ -172,4 +172,28 @@ describe("mapEnvelope edits echoed from another device", () => {
 		expect(mapped.message?.isOutgoing).toBe(true);
 		expect(mapped.edited).toBeNull();
 	});
+
+	test("resolves inline mentions in a synced edit parsed from JSON", () => {
+		const parsed = receiveEnvelopeSchema.safeParse({
+			account: "+100****0000",
+			envelope: {
+				timestamp: 1_759_999_999_500,
+				syncMessage: {
+					sentMessage: corrected({
+						editMessage: {
+							targetSentTimestamp: 1_759_999_999_000,
+							dataMessage: {
+								timestamp: 1_759_999_999_000,
+								message: "fixed for \uFFFC",
+								mentions: [{ start: 10, length: 1, name: "Bob", uuid: "uuid-bob" }],
+							},
+						},
+					}),
+				},
+			},
+		});
+
+		expect(parsed.success).toBe(true);
+		expect(parsed.success && mapEnvelope(parsed.data.envelope).edited?.body).toBe("fixed for @Bob");
+	});
 });
