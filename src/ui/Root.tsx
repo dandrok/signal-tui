@@ -14,6 +14,11 @@ import { useRootState } from "./hooks/useRootState";
 import { useSearchMode } from "./hooks/useSearchMode";
 import { useThreadMessages } from "./hooks/useThreadMessages";
 import { useTyping } from "./hooks/useTyping";
+import {
+	defaultUpdateCheckContext,
+	type UpdateCheckContext,
+	useUpdateCheck,
+} from "./hooks/useUpdateCheck";
 import { useWindowTitle } from "./hooks/useWindowTitle";
 
 export interface RootProps {
@@ -37,6 +42,8 @@ export interface RootProps {
 	 * default is the engine's own attachments directory and the desktop's viewer.
 	 */
 	readonly open?: OpenContext | undefined;
+	/** Injectable update check for tests; defaults to the cached 24h npm registry check. */
+	readonly updateCheck?: UpdateCheckContext | undefined;
 }
 
 /** Nothing is written unless a person is looking at a terminal: piped output stays clean. */
@@ -60,6 +67,7 @@ export function Root({
 	notify = true,
 	attachments,
 	open,
+	updateCheck = defaultUpdateCheckContext,
 }: RootProps) {
 	// One identity for the whole session: the attach context is a dependency of the dispatcher,
 	// and a fresh object per render would re-subscribe every effect that names it. The open
@@ -87,6 +95,7 @@ export function Root({
 	// Asked again on its own timer rather than pushed: the notice expires, and the render that
 	// follows the expiry is what takes the line off the screen.
 	const typing = useTyping(session, conversationId);
+	const updateInfo = useUpdateCheck(updateCheck);
 
 	return (
 		<App
@@ -95,6 +104,7 @@ export function Root({
 			dispatch={dispatch}
 			typing={typing}
 			openRoot={opener.root}
+			updateInfo={updateInfo}
 		/>
 	);
 }

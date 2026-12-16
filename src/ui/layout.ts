@@ -54,13 +54,15 @@ export function frameLayout(
 	rows: number,
 	statusText: string,
 	composerHeight: number,
+	extraFooterRows = 0,
 ): FrameLayout {
 	const statusWidth = Math.max(1, columns - 2);
 	const statusRows = Math.min(MAX_STATUS_ROWS, Math.max(1, wrappedRows(statusText, statusWidth)));
+	const footerRows = Math.max(0, extraFooterRows);
 	// The size hook floors the terminal at twelve rows and the status line at three, so this
-	// is nine or more in practice; the floor here keeps the frame's height equal to `rows`
-	// even for a caller that hands in something absurd.
-	const bodyHeight = Math.max(1, rows - statusRows);
+	// leaves room for the panes even when an update banner occupies a row; the floor here keeps
+	// the frame's height equal to `rows` for any caller.
+	const bodyHeight = Math.max(1, rows - statusRows - footerRows);
 	const messageHeight = Math.max(1, bodyHeight - composerHeight);
 	const listWidth = Math.max(
 		LIST_MIN_WIDTH,

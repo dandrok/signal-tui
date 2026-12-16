@@ -74,6 +74,15 @@ describe("parseArgs", () => {
 
 	test("rejects an unknown option instead of ignoring it", () => {
 		expect(() => parse(["--live"])).toThrow(UsageError);
+		expect(() => parse(["--json"])).toThrow(UsageError);
+	});
+
+	test("parses the update subcommand and its flags", () => {
+		expect(parse(["update"])).toEqual({ mode: "update", json: false });
+		expect(parse(["update", "--json"])).toEqual({ mode: "update", json: true });
+		expect(parse(["update", "--help"])).toEqual({ mode: "help" });
+		expect(parse(["update", "-h"])).toEqual({ mode: "help" });
+		expect(() => parse(["update", "--account", "+48123456789"])).toThrow(UsageError);
 	});
 
 	test("rejects a malformed account", () => {

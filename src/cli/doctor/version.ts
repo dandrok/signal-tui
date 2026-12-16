@@ -2,19 +2,18 @@
 export type Version = readonly [number, number, number];
 
 export const MINIMUM_BUN: Version = [1, 4, 3];
-export const MINIMUM_SIGNAL_CLI: Version = [0, 14, 0];
+export const MINIMUM_SIGNAL_CLI: Version = [0, 14, 11];
 export const MINIMUM_JAVA: Version = [25, 0, 0];
 
 /**
- * The signal-cli release this build's JSON-RPC use was actually read against.
+ * The signal-cli release this build's JSON-RPC use was verified against.
  *
- * A floor is not enough for this engine. Signal moves, signal-cli follows, and releases older
- * than about three months stop working — so "newer than 0.14.0" can be true, runnable, and about
- * to fail on the next protocol change. This is the version whose commands and flags were checked,
- * which is a different and more useful fact than the minimum: an older one is a warning worth
- * reading, a newer one is untested but plausible.
+ * Signal moves, signal-cli follows, and releases older than a few months stop working or
+ * drift on protocol/typing/ACI semantics — so `0.14.11` is both the hard floor and the
+ * verified baseline. Newer releases are accepted as untested-but-plausible; older ones fail
+ * up front in `doctor`.
  */
-export const VERIFIED_SIGNAL_CLI: Version = [0, 14, 9];
+export const VERIFIED_SIGNAL_CLI: Version = [0, 14, 11];
 
 /** First `x.y.z` in the text, or null — `java -version` prints its banner on stderr. */
 export function parseVersion(text: string | null): Version | null {

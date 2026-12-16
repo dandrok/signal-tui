@@ -17,6 +17,7 @@ import {
 	resolveSettings,
 	SettingsError,
 } from "./app/settings";
+import { runUpdateCommand } from "./app/update";
 import { defaultOpenContext } from "./app/usecases/open";
 import { VERSION } from "./app/version";
 import { takeOverScreen } from "./cli/alternate-screen";
@@ -32,13 +33,38 @@ if (typeof Bun === "undefined") {
 	process.exit(1);
 }
 
+const argv = process.argv.slice(2);
+let initialConfig: CliConfig;
+try {
+	initialConfig = parseArgs(argv, { defaultDbPath: defaultDbPath() });
+} catch (error) {
+	if (error instanceof UsageError) {
+		console.error(`${error.message}\n\n${USAGE}`);
+		process.exit(2);
+	}
+	throw error;
+}
+
+if (initialConfig.mode === "help") {
+	console.log(USAGE);
+	process.exit(0);
+}
+
+if (initialConfig.mode === "version") {
+	console.log(`signal-tui ${VERSION}`);
+	process.exit(0);
+}
+
+if (initialConfig.mode === "update") {
+	process.exit(await runUpdateCommand(initialConfig.json));
+}
+
 let config: CliConfig;
 let settings: Settings;
 try {
-	// The file is read before the flags because it supplies the cache default they override:
-	// `flag > env > file > default`, resolved once instead of in every reader.
+	// Loaded only for demo/live so help, version, and update still work when config.json is broken.
 	const file = readSettingsFile(configPath());
-	config = parseArgs(process.argv.slice(2), {
+	config = parseArgs(argv, {
 		defaultDbPath: cacheDefault(file, process.env, defaultDbPath()),
 	});
 	const notify = config.mode === "live" || config.mode === "demo" ? config.notify : undefined;
@@ -56,16 +82,6 @@ try {
 		process.exit(2);
 	}
 	throw error;
-}
-
-if (config.mode === "help") {
-	console.log(USAGE);
-	process.exit(0);
-}
-
-if (config.mode === "version") {
-	console.log(`signal-tui ${VERSION}`);
-	process.exit(0);
 }
 
 interface Running {

@@ -4,6 +4,7 @@ import { join } from "node:path";
 export type CliConfig =
 	| { readonly mode: "help" }
 	| { readonly mode: "version" }
+	| { readonly mode: "update"; readonly json: boolean }
 	| { readonly mode: "demo"; readonly notify?: boolean; readonly ignoreAttachments?: boolean }
 	| {
 			readonly mode: "live";
@@ -54,6 +55,21 @@ export function assertDbPath(value: string): string {
  * account and silently falling back to demo hides that.
  */
 export function parseArgs(argv: readonly string[], options: ParseOptions): CliConfig {
+	if (argv[0] === "update") {
+		let json = false;
+		for (const arg of argv.slice(1)) {
+			if (arg === "--help" || arg === "-h") {
+				return { mode: "help" };
+			}
+			if (arg === "--json") {
+				json = true;
+				continue;
+			}
+			throw new UsageError(`unknown option: ${arg}`);
+		}
+		return { mode: "update", json };
+	}
+
 	let demo = false;
 	let account: string | null = null;
 	let dbPath = options.defaultDbPath;
@@ -144,6 +160,7 @@ export const USAGE = `signal-tui — a terminal Signal client
 Usage:
   signal-tui --demo                        sample data, no account — the thread answers you
   signal-tui --account +48123456789        run against a linked signal-cli account
+  signal-tui update [--json]               check npm and upgrade to the latest version
   signal-tui --version                     print the version
   signal-tui --help                        show this text
 
@@ -159,6 +176,6 @@ Settings, standing preferences (flag > env > file > default):
   "engineArgs" — engine arguments must be options of signal-cli itself, since they are
   placed before its subcommand
 
-Live mode needs signal-cli 0.14+ on PATH, linked to your phone.
+Live mode needs signal-cli 0.14.11+ on PATH, linked to your phone.
 Setup guide: https://github.com/dandrok/signal-tui/blob/main/SETUP.md
 From a clone, diagnostics: bun run doctor -- --account +481****6789`;

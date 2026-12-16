@@ -1,8 +1,10 @@
 # signal-tui
 
 A terminal Signal client. Ink + Bun, local-first: messages live in SQLite on your
-machine, and the TUI never touches the network itself — it drives
-[`signal-cli`](https://github.com/AsamK/signal-cli) over JSON-RPC on stdio.
+machine, all Signal traffic runs solely through
+[`signal-cli`](https://github.com/AsamK/signal-cli) over JSON-RPC on stdio, and the only
+network request the TUI makes is an optional 24-hour cached version check against npm
+(disable via `NO_UPDATE_NOTIFIER=1` or `SIGNAL_TUI_NO_UPDATE_CHECK=1`).
 
 **Status: pre-1.0 — a full-screen client that moves files both ways, and a demo you can
 talk to.** Read, send, start a conversation with a contact or a number, groups, replies, reactions,
@@ -46,6 +48,7 @@ demo/demo.tape` from the repo root — so it can be re-shot when the interface c
 npm i -g signal-tui       # the bin is run by bun, so Bun must be on PATH
 signal-tui --version
 signal-tui --demo         # built-in sample data: no account, no signal-cli
+signal-tui update         # check npm and upgrade using your JS package manager
 ```
 
 `--demo` is the honest first step: it shows the interface without touching your
@@ -65,7 +68,7 @@ both. Install and verify `signal-cli` first; the TUI is useless without it.
 | You need | Why | Notes |
 |---|---|---|
 | **A Signal account on your phone** | this computer becomes a *linked device* | Signal → Settings → Linked devices |
-| **`signal-cli` 0.14+** on `PATH` | speaks the protocol | the GraalVM native build needs no Java |
+| **`signal-cli` 0.14.11+** on `PATH` | speaks the protocol | the GraalVM native build needs no Java |
 | **Bun 1.4.3+** | the TUI runs on Bun, not Node | `curl -fsSL https://bun.sh/install \| bash` |
 | **`qrencode`** | turns the link URI into a scannable code | both linking routes use it; no text fallback |
 
@@ -73,7 +76,7 @@ Step-by-step instructions for each platform, including verifying the `signal-cli
 download before you run it: **[SETUP.md](./SETUP.md)**.
 
 ```sh
-signal-cli --version     # must print 0.14.x or newer
+signal-cli --version     # must print 0.14.11 or newer
 ```
 
 Linking is a one-time step, and it always needs your phone: Signal shows a QR code
@@ -121,6 +124,7 @@ signal-tui --account +48123456789
 | `--notify` / `--no-notify` | desktop toast and bell for a message in another thread (on by default) |
 | `--ignore-attachments` | do not download the files that arrive with messages |
 | `--demo` | sample data, no account — the thread answers you |
+| `update [--json]` | check npm for a newer version and upgrade (`--json` prints status only) |
 | `--version`, `--help` | what they say |
 
 The first sync fills the cache with what your account can see. History from before
@@ -214,9 +218,9 @@ flowchart LR
   store --> pane["pane window<br/>measured in rows"]
 ```
 
-What that buys you: the network and the crypto belong to `signal-cli`; this project
-owns the cache, the search index and the screen. Killing the TUI loses nothing but
-the last second of typing.
+What that buys you: all Signal messaging traffic and crypto belong to `signal-cli`; this
+project owns the local cache, the search index, and the screen (plus the 24-hour cached
+npm version check, when enabled). Killing the TUI loses nothing but the last second of typing.
 
 ## What works
 
@@ -331,8 +335,11 @@ sender chose must never be able to make this client run something.
   (including the 8-bit C1 forms), bidi overrides and zero-width characters at the
   display boundary: a message cannot recolour the pane, hide its own text, or
   reorder what it says.
-- This project makes **no network calls**. It talks to `signal-cli` over stdio, and
-  Signal's servers see exactly what they would see for any linked device.
+- Messaging makes **no network calls** from this client: it talks to `signal-cli` over
+  stdio, and Signal's servers see exactly what they would see for any linked device. On
+  interactive startup, `signal-tui` checks `registry.npmjs.org/signal-tui/latest` at most
+  once every 24 hours (cached under `$XDG_CACHE_HOME/signal-tui/update-check.json`); set
+  `NO_UPDATE_NOTIFIER=1` or `SIGNAL_TUI_NO_UPDATE_CHECK=1` to disable update checks.
 - Remove the device any time under **Signal → Settings → Linked devices**.
 
 ## Troubleshooting
@@ -345,6 +352,8 @@ sender chose must never be able to make this client run something.
 | `ExceptionInInitializerError`, `No space left on device` | signal-cli unpacks libsignal into `/tmp` | `JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=/roomy/dir" signal-cli listAccounts` (JVM build; swap in the command you run) |
 | messages arrive but the pane is empty | cache opened elsewhere | check `--db`; the cache is per path |
 | several `signal-tui` windows | one `signal-cli` per account | run one TUI at a time |
+| `signal-tui update` does not auto-install | running from git, `bunx`/`npx`, Homebrew, or Nix | run the printed upgrade command yourself |
+| disable update banner | 24h check against npm registry | set `NO_UPDATE_NOTIFIER=1` or `SIGNAL_TUI_NO_UPDATE_CHECK=1` |
 
 `bun run doctor -- --account +48123456789` checks the engine, the account, the cache
 and its permissions. It runs from a clone *or* from the installed package directory
@@ -352,12 +361,10 @@ and its permissions. It runs from a clone *or* from the installed package direct
 the tarball ships `src/` and `package.json`. What it does **not** offer is a
 `signal-tui doctor` subcommand — only `signal-tui` itself is a global binary.
 
-The engine row compares against two different versions, because one of them is not
-enough. Below `0.14.0` is a **failure**: the commands this client drives did not exist.
-Below `0.14.9` — the release this build was actually written and read against — is a
-**warning**, since signal-cli tracks a protocol that moves and releases a few months old
-stop working; it may answer today and fail next week. Above it is fine but untested, and
-the row says which of those you are looking at rather than a bare tick.
+The engine row checks against `0.14.11` (the minimum supported and verified release).
+Below `0.14.11` is a **failure**: signal-cli tracks a protocol that moves and older
+releases stop working or lack required fixes. Above it is fine (untested), and the row
+says which of those you are looking at rather than a bare tick.
 
 ## From source
 

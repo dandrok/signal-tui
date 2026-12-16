@@ -40,4 +40,11 @@ describe("frameLayout", () => {
 		expect(replying.messageHeight).toBe(plain.messageHeight - 1);
 		expect(replying.messageHeight + 4).toBe(replying.bodyHeight);
 	});
+
+	test("accounts for an extra footer row such as the update banner", () => {
+		const withoutBanner = frameLayout(100, 24, "q quit", 3, 0);
+		const withBanner = frameLayout(100, 24, "q quit", 3, 1);
+		expect(withBanner.bodyHeight + withBanner.statusRows + 1).toBe(24);
+		expect(withBanner.messageHeight).toBe(withoutBanner.messageHeight - 1);
+	});
 });

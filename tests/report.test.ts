@@ -16,7 +16,7 @@ describe("formatStartupFailure", () => {
 			"+48123456789",
 			new Error('Executable not found in $PATH: "signal-cli"'),
 		);
-		expect(message).toContain("install 0.14 or newer");
+		expect(message).toContain("install 0.14.11 or newer");
 	});
 
 	test("keeps only the first line of a long error", () => {
