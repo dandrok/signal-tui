@@ -1,7 +1,8 @@
 import { ATTACHMENT_BODY_PLACEHOLDER } from "../../domain/format";
 import type { Attachment, QuotedMessage } from "../../domain/types";
 import { mapAttachments } from "./map-attachments";
-import type { Quote } from "./schemas";
+import { resolveMentions } from "./map-mentions";
+import type { Mention, Quote } from "./schemas";
 
 /**
  * The text and the timer of a data message, read from signal-cli's shape.
@@ -15,6 +16,7 @@ interface Textual {
 	readonly message?: string | null | undefined;
 	readonly expiresInSeconds?: number | null | undefined;
 	readonly attachments?: readonly unknown[] | undefined;
+	readonly mentions?: readonly Mention[] | undefined;
 }
 
 const ATTACHMENT_PLACEHOLDER = ATTACHMENT_BODY_PLACEHOLDER;
@@ -43,11 +45,10 @@ const captionOf = (data: Textual): string | null => {
 	return null;
 };
 
-/** The text a message actually carries: its body, or a file's caption. */
-/** The text a message actually carries: its body, or a file's caption. */
+/** The text a message actually carries: its body (with mentions resolved), or a file's caption. */
 export const textOf = (data: Textual): string => {
 	if (data.message !== undefined && data.message !== null && data.message.length > 0) {
-		return data.message;
+		return resolveMentions(data.message, data.mentions);
 	}
 	// A photo sent with text puts that text in the attachment's caption, so without
 	// this the message would show only a filename. It also keeps captions searchable.
