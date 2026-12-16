@@ -48,6 +48,12 @@ describe("resolveMentions", () => {
 
 	test("skips out-of-range, non-integer, and surrogate-splitting spans without corrupting text", () => {
 		const emojiText = "😀 \uFFFC 🎉";
+		// Exercise boundary/surrogate rejection on its own so a shorter valid span at the same
+		// start index cannot mask a broken guard via overlap skipping.
+		expect(resolveMentions(emojiText, [{ start: 3, length: 3, name: "EndsMidLowEmoji" }])).toBe(
+			emojiText,
+		);
+		expect(resolveMentions(emojiText, [{ start: 3, length: 10, name: "PastEnd" }])).toBe(emojiText);
 		expect(
 			resolveMentions(emojiText, [
 				{ start: -1, length: 1, name: "NegStart" },
@@ -81,9 +87,9 @@ describe("textOf mentions", () => {
 		expect(
 			textOf({
 				message: null,
-				attachments: [{ caption: "see 😀" }],
+				attachments: [{ caption: "see \uFFFC" }],
 				mentions: [{ start: 4, length: 1, name: "Alice" }],
 			}),
-		).toBe("see 😀");
+		).toBe("see \uFFFC");
 	});
 });
