@@ -278,8 +278,53 @@ describe("detectInstallMethod", () => {
 			).kind,
 		).toBe("nix");
 
-		// Real repo checkout is detected as source via `.git` outside node_modules.
-		expect(detectInstallMethod(`${import.meta.dir}/../src/cli.tsx`).kind).toBe("source");
+		// Real repo checkout is detected as source via `.git` outside node_modules and names its path.
+		const source = detectInstallMethod(`${import.meta.dir}/../src/cli.tsx`);
+		expect(source.kind).toBe("source");
+		expect(source.displayCommand).toMatch(/^cd .+signal-tui && git pull && bun install$/);
+
+		const spacedSource = detectInstallMethod(
+			"/home/u/my checkouts/signal-tui/src/cli.tsx",
+			{},
+			identity,
+			() => true,
+		);
+		expect(spacedSource.displayCommand).toBe(
+			"cd '/home/u/my checkouts/signal-tui' && git pull && bun install",
+		);
+	});
+
+	test("does not let inherited npm_command=exec override resolved installation ownership", () => {
+		expect(
+			detectInstallMethod(
+				"/usr/local/lib/node_modules/signal-tui/src/cli.tsx",
+				{ npm_command: "exec" },
+				identity,
+				notCheckout,
+			).kind,
+		).toBe("npm");
+
+		expect(
+			detectInstallMethod(
+				"/home/u/.bun/install/global/node_modules/signal-tui/src/cli.tsx",
+				{ npm_command: "exec" },
+				identity,
+				notCheckout,
+			).kind,
+		).toBe("bun");
+
+		expect(
+			detectInstallMethod(
+				"/opt/homebrew/Cellar/signal-tui/0.9.0/libexec/lib/node_modules/signal-tui/src/cli.tsx",
+				{ npm_command: "exec" },
+				identity,
+				notCheckout,
+			).kind,
+		).toBe("homebrew");
+
+		expect(detectInstallMethod("", { npm_command: "exec" }, identity, notCheckout).kind).toBe(
+			"npx",
+		);
 	});
 
 	test("prefers binary path ownership over inherited npm_config_user_agent", () => {

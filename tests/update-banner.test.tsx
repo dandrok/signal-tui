@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { render } from "ink-testing-library";
 import { InMemoryStore } from "../src/adapters/memory/store";
 import type { AppState } from "../src/app/state";
@@ -106,6 +106,16 @@ describe("UpdateBanner in App", () => {
 });
 
 describe("Root useUpdateCheck integration", () => {
+	let restore: () => void = () => undefined;
+
+	beforeEach(() => {
+		restore = atTerminalSize(100, 24);
+	});
+
+	afterEach(() => {
+		restore();
+	});
+
 	test("shows cached update immediately without refreshing when fresh", () => {
 		let refreshed = false;
 		const checker: UpdateCheckContext = {

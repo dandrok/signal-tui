@@ -7,6 +7,16 @@ export const PACKAGE_NAME = "signal-tui";
 const HOMEBREW_CELLAR_RE = /\/Cellar\/signal-tui\//;
 const BUNX_PATH_RE = /\/bunx[-/]/;
 
+function shellQuote(value: string): string {
+	if (/^[A-Za-z0-9_./:-]+$/.test(value)) {
+		return value;
+	}
+	if (process.platform === "win32") {
+		return `"${value.replaceAll('"', '\\"')}"`;
+	}
+	return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
 function defaultRealpath(target: string): string {
 	try {
 		return realpathSync(target);
@@ -44,9 +54,10 @@ export function detectInstallMethod(
 	const userAgent = env.npm_config_user_agent ?? "";
 
 	if (normalized.length > 0 && isSourceCheckout(normalized)) {
+		const checkoutDir = resolve(dirname(resolved), "..");
 		return {
 			kind: "source",
-			displayCommand: "git pull && bun install",
+			displayCommand: `cd ${shellQuote(checkoutDir)} && git pull && bun install`,
 		};
 	}
 
@@ -57,11 +68,7 @@ export function detectInstallMethod(
 		};
 	}
 
-	if (
-		normalized.includes("/_npx/") ||
-		normalized.includes("/pnpm-dlx/") ||
-		env.npm_command === "exec"
-	) {
+	if (normalized.includes("/_npx/") || normalized.includes("/pnpm-dlx/")) {
 		return {
 			kind: "npx",
 			displayCommand: `npx ${PACKAGE_NAME}@latest`,
@@ -129,6 +136,13 @@ export function detectInstallMethod(
 	}
 	if (normalized.includes("/node_modules/")) {
 		return npmMethod;
+	}
+
+	if (env.npm_command === "exec") {
+		return {
+			kind: "npx",
+			displayCommand: `npx ${PACKAGE_NAME}@latest`,
+		};
 	}
 
 	if (userAgent.startsWith("bun/")) {

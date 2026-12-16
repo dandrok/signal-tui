@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { runUpdateCommand, type UpdateCheckCache } from "../src/app/update";
 
 const capture = () => {
@@ -182,5 +185,33 @@ describe("runUpdateCommand", () => {
 		});
 		expect(bad.exitCode).toBe(2);
 		expect(bad.stdout.toString()).toBe("");
+	});
+
+	test("update ignores broken messaging settings in config.json while demo still refuses", () => {
+		const dir = mkdtempSync(join(tmpdir(), "signal-tui-broken-cfg-"));
+		try {
+			const cfgDir = join(dir, "signal-tui");
+			mkdirSync(cfgDir, { recursive: true });
+			writeFileSync(join(cfgDir, "config.json"), "{ not valid json");
+
+			const env = { ...process.env, XDG_CONFIG_HOME: dir };
+			const updateHelp = Bun.spawnSync(
+				[process.execPath, "run", "src/cli.tsx", "update", "--help"],
+				{ cwd: `${import.meta.dir}/..`, env, stdout: "pipe", stderr: "pipe" },
+			);
+			expect(updateHelp.exitCode).toBe(0);
+			expect(updateHelp.stderr.toString()).toBe("");
+
+			const demo = Bun.spawnSync([process.execPath, "run", "src/cli.tsx", "--demo"], {
+				cwd: `${import.meta.dir}/..`,
+				env,
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+			expect(demo.exitCode).toBe(2);
+			expect(demo.stderr.toString()).toContain("config:");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });
