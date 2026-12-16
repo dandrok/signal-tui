@@ -357,6 +357,16 @@ export class FakeBackend implements SignalBackend {
 		this.deletions.push({ conversationId, target });
 	}
 
+	readonly typingCalls: Array<{ conversationId: string; isTyping: boolean }> = [];
+	failTyping = false;
+
+	async sendTyping(conversationId: string, isTyping: boolean): Promise<void> {
+		if (this.failTyping) {
+			throw new Error("typing rejected");
+		}
+		this.typingCalls.push({ conversationId, isTyping });
+	}
+
 	subscribe(listener: (event: BackendEvent) => void): () => void {
 		this.#listeners.add(listener);
 		return () => {

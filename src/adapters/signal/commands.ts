@@ -133,3 +133,15 @@ export function deleteParams(
 ): Record<string, unknown> {
 	return { ...addressFor(conversationId, isGroup), targetTimestamp: target.sentAt };
 }
+
+/**
+ * `sendTyping` params (`SendTypingCommand`): `{ recipient: [id] }` or `{ groupId: id }`,
+ * adding `stop: true` only when clearing the indicator (`--stop` is `storeTrue` upstream).
+ */
+export function typingParams(
+	conversationId: ConversationId,
+	isGroup: boolean,
+	isTyping: boolean,
+): Record<string, unknown> {
+	return { ...addressFor(conversationId, isGroup), ...(isTyping ? {} : { stop: true }) };
+}
