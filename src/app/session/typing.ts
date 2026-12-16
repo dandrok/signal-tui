@@ -79,9 +79,12 @@ export interface OutgoingTypingDeps {
 export interface OutgoingTyping {
 	/** Sends STARTED (throttled within `TYPING_REFRESH_MS`) or clears an active indicator with STOP. */
 	readonly update: (conversationId: ConversationId, isTyping: boolean) => Promise<void>;
-	/** Drops active state when a message is sent so trailing drafts do not emit STOP after send. */
-	readonly clearSent: (conversationId: ConversationId) => void;
-	/** Sends a best-effort STOP for whichever conversation is active (used during shutdown). */
+	/**
+	 * Clears active state while a send is in flight so post-submit draft resets omit STOP,
+	 * then emits a best-effort STOP if that send fails and typing did not resume in the meantime.
+	 */
+	readonly clearSent: (conversationId: ConversationId) => (succeeded: boolean) => Promise<void>;
+	/** Sends a best-effort STOP for whichever conversation is active and flushes pending emits. */
 	readonly stopAll: () => Promise<void>;
 }
 
@@ -91,6 +94,8 @@ export interface OutgoingTyping {
  */
 export function createOutgoingTyping(deps: OutgoingTypingDeps): OutgoingTyping {
 	let active: { conversationId: ConversationId; lastSentAt: number } | null = null;
+	let generation = 0;
+	let tail: Promise<void> = Promise.resolve();
 
 	const emit = async (conversationId: ConversationId, isTyping: boolean): Promise<void> => {
 		try {
@@ -100,6 +105,12 @@ export function createOutgoingTyping(deps: OutgoingTypingDeps): OutgoingTyping {
 		}
 	};
 
+	const enqueue = (work: () => Promise<void>): Promise<void> => {
+		const run = tail.then(work);
+		tail = run.catch(() => undefined);
+		return run;
+	};
+
 	return {
 		update: async (conversationId, isTyping) => {
 			if (!isTyping) {
@@ -107,7 +118,8 @@ export function createOutgoingTyping(deps: OutgoingTypingDeps): OutgoingTyping {
 					return;
 				}
 				active = null;
-				await emit(conversationId, false);
+				generation += 1;
+				await enqueue(() => emit(conversationId, false));
 				return;
 			}
 			const timestamp = deps.now();
@@ -116,28 +128,57 @@ export function createOutgoingTyping(deps: OutgoingTypingDeps): OutgoingTyping {
 					return;
 				}
 				active = { conversationId, lastSentAt: timestamp };
-				await emit(conversationId, true);
+				generation += 1;
+				const claimed = generation;
+				await enqueue(async () => {
+					if (generation === claimed) {
+						await emit(conversationId, true);
+					}
+				});
 				return;
 			}
 			const previous = active?.conversationId ?? null;
 			active = { conversationId, lastSentAt: timestamp };
-			if (previous !== null) {
-				await emit(previous, false);
-			}
-			await emit(conversationId, true);
+			generation += 1;
+			const claimed = generation;
+			await enqueue(async () => {
+				if (previous !== null) {
+					await emit(previous, false);
+				}
+				if (generation === claimed) {
+					await emit(conversationId, true);
+				}
+			});
 		},
 		clearSent: (conversationId) => {
-			if (active !== null && active.conversationId === conversationId) {
+			const hadActive = active?.conversationId === conversationId;
+			if (hadActive) {
 				active = null;
+				generation += 1;
 			}
+			return async (succeeded: boolean): Promise<void> => {
+				if (succeeded || !hadActive) {
+					return;
+				}
+				await enqueue(async () => {
+					if (active?.conversationId === conversationId) {
+						return;
+					}
+					await emit(conversationId, false);
+				});
+			};
 		},
 		stopAll: async () => {
-			if (active === null) {
-				return;
+			const current = active?.conversationId ?? null;
+			if (current !== null) {
+				active = null;
+				generation += 1;
 			}
-			const current = active.conversationId;
-			active = null;
-			await emit(current, false);
+			await enqueue(async () => {
+				if (current !== null) {
+					await emit(current, false);
+				}
+			});
 		},
 	};
 }

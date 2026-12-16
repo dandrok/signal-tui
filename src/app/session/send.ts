@@ -23,13 +23,15 @@ export async function sendText(
 	replyTo?: ReplyTarget,
 	file?: SentFile,
 ): Promise<void> {
-	context.clearSentTyping(conversationId);
-	const { timestamp } = await context.backend.sendMessage(
-		conversationId,
-		body,
-		replyTo,
-		file?.path,
-	);
+	const completeTyping = context.clearSentTyping(conversationId);
+	let timestamp: number | undefined;
+	try {
+		({ timestamp } = await context.backend.sendMessage(conversationId, body, replyTo, file?.path));
+	} catch (error) {
+		await completeTyping(false);
+		throw error;
+	}
+	await completeTyping(true);
 
 	const sentAt = timestamp ?? Date.now();
 	// Signal never echoes our own message back, so its expiry has to come from the

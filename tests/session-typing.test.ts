@@ -181,4 +181,70 @@ describe("outgoing typing in the session", () => {
 
 		expect(session.errors).toEqual(["typing: typing rejected"]);
 	});
+
+	test("drops a pending switch START if stopped while awaiting the previous thread STOP", async () => {
+		const { session, backend } = setup();
+		await session.sendTyping(CONVERSATION, true);
+
+		const stopEntered = Promise.withResolvers<void>();
+		const releaseStop = Promise.withResolvers<void>();
+		const baseSendTyping = backend.sendTyping.bind(backend);
+		backend.sendTyping = async (conversationId, isTyping) => {
+			if (conversationId === CONVERSATION && !isTyping) {
+				stopEntered.resolve();
+				await releaseStop.promise;
+			}
+			await baseSendTyping(conversationId, isTyping);
+		};
+
+		const switching = session.sendTyping("uuid-dad", true);
+		await stopEntered.promise;
+		const stopping = session.sendTyping("uuid-dad", false);
+		releaseStop.resolve();
+		await Promise.all([switching, stopping]);
+
+		expect(backend.typingCalls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: false },
+			{ conversationId: "uuid-dad", isTyping: false },
+		]);
+	});
+
+	test("sends STOP when send fails without emitting a premature STOP mid-flight", async () => {
+		const { session, backend } = setup();
+		await session.sendTyping(CONVERSATION, true);
+
+		const sendGate = Promise.withResolvers<{ timestamp: number | undefined }>();
+		backend.sendMessage = () => sendGate.promise;
+
+		const pendingSend = session.send(CONVERSATION, "on my way");
+		// Simulates the composer effect clearing `draft` to "" right after submit while send is pending.
+		await session.sendTyping(CONVERSATION, false);
+		expect(backend.typingCalls).toEqual([{ conversationId: CONVERSATION, isTyping: true }]);
+
+		sendGate.reject(new Error("send rejected"));
+		await expect(pendingSend).rejects.toThrow("send rejected");
+		expect(backend.typingCalls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: false },
+		]);
+	});
+
+	test("does not emit STOP on failed send if the user already resumed typing in that thread", async () => {
+		const { session, backend } = setup();
+		await session.sendTyping(CONVERSATION, true);
+
+		const sendGate = Promise.withResolvers<{ timestamp: number | undefined }>();
+		backend.sendMessage = () => sendGate.promise;
+
+		const pendingSend = session.send(CONVERSATION, "first try");
+		await session.sendTyping(CONVERSATION, true);
+		sendGate.reject(new Error("send rejected"));
+
+		await expect(pendingSend).rejects.toThrow("send rejected");
+		expect(backend.typingCalls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: true },
+		]);
+	});
 });
