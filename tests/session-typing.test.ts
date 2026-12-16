@@ -247,4 +247,28 @@ describe("outgoing typing in the session", () => {
 			{ conversationId: CONVERSATION, isTyping: true },
 		]);
 	});
+
+	test("flushes STOP on shutdown when a send is still pending without duplicating it on reject", async () => {
+		const { session, backend } = setup();
+		await session.sendTyping(CONVERSATION, true);
+
+		const sendGate = Promise.withResolvers<{ timestamp: number | undefined }>();
+		backend.sendMessage = () => sendGate.promise;
+
+		const pendingSend = session.send(CONVERSATION, "closing mid-send");
+		await session.stop();
+
+		expect(backend.typingCalls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: false },
+		]);
+		expect(backend.stopped).toBe(1);
+
+		sendGate.reject(new Error("transport closed"));
+		await expect(pendingSend).rejects.toThrow("transport closed");
+		expect(backend.typingCalls).toEqual([
+			{ conversationId: CONVERSATION, isTyping: true },
+			{ conversationId: CONVERSATION, isTyping: false },
+		]);
+	});
 });

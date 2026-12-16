@@ -95,6 +95,8 @@ export interface OutgoingTyping {
 export function createOutgoingTyping(deps: OutgoingTypingDeps): OutgoingTyping {
 	let active: { conversationId: ConversationId; lastSentAt: number } | null = null;
 	let generation = 0;
+	let nextSendToken = 0;
+	const pendingSends = new Map<number, ConversationId>();
 	let tail: Promise<void> = Promise.resolve();
 
 	const emit = async (conversationId: ConversationId, isTyping: boolean): Promise<void> => {
@@ -152,12 +154,15 @@ export function createOutgoingTyping(deps: OutgoingTypingDeps): OutgoingTyping {
 		},
 		clearSent: (conversationId) => {
 			const hadActive = active?.conversationId === conversationId;
+			let token: number | null = null;
 			if (hadActive) {
 				active = null;
 				generation += 1;
+				token = ++nextSendToken;
+				pendingSends.set(token, conversationId);
 			}
 			return async (succeeded: boolean): Promise<void> => {
-				if (succeeded || !hadActive) {
+				if (token === null || !pendingSends.delete(token) || succeeded) {
 					return;
 				}
 				await enqueue(async () => {
@@ -169,14 +174,16 @@ export function createOutgoingTyping(deps: OutgoingTypingDeps): OutgoingTyping {
 			};
 		},
 		stopAll: async () => {
-			const current = active?.conversationId ?? null;
-			if (current !== null) {
+			const targets = new Set(pendingSends.values());
+			pendingSends.clear();
+			if (active !== null) {
+				targets.add(active.conversationId);
 				active = null;
 				generation += 1;
 			}
 			await enqueue(async () => {
-				if (current !== null) {
-					await emit(current, false);
+				for (const target of targets) {
+					await emit(target, false);
 				}
 			});
 		},
