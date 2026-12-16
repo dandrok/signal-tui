@@ -141,6 +141,8 @@ export interface SignalBackend {
 		replyTo?: ReplyTarget,
 		filePath?: string,
 	): Promise<SendResult>;
+	/** Notifies a direct peer or group whether the user is actively typing. */
+	sendTyping(conversationId: ConversationId, isTyping: boolean): Promise<void>;
 	/**
 	 * Everyone this account knows, for the picker that starts a new conversation.
 	 *

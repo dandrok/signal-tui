@@ -6,6 +6,7 @@ import { listContacts, startDirect } from "./direct";
 import { sendEdit } from "./edit";
 import { hideMessage } from "./hide";
 import { markReadConversation } from "./mark-read";
+import { createOutgoingTyping } from "./outgoing-typing";
 import { sendReaction } from "./react";
 import { removeMessage } from "./remove";
 import { sendText } from "./send";
@@ -61,6 +62,12 @@ export function createSession({ store, backend, clock = Date.now }: SessionDeps)
 		}
 	};
 
+	const outgoingTyping = createOutgoingTyping({
+		now: () => clock(),
+		send: (conversationId, isTyping) => backend.sendTyping(conversationId, isTyping),
+		record,
+	});
+
 	const enqueue = (work: () => Promise<void>): Promise<void> => {
 		// Two promises on purpose: the chain has to survive a failed write — one unreadable envelope
 		// cannot stop the next one — while the caller that asked for *this* write has to hear that
@@ -83,6 +90,7 @@ export function createSession({ store, backend, clock = Date.now }: SessionDeps)
 		learnName: (conversationId, name) => {
 			names.set(conversationId, name);
 		},
+		clearSentTyping: (conversationId) => outgoingTyping.clearSent(conversationId),
 	};
 
 	// Subscribed before start() so no already-delivered envelope is missed.
@@ -109,6 +117,7 @@ export function createSession({ store, backend, clock = Date.now }: SessionDeps)
 		},
 		async stop(): Promise<void> {
 			unsubscribe();
+			await outgoingTyping.stopAll();
 			await queue.catch(() => undefined);
 			await backend.stop();
 		},
@@ -118,6 +127,8 @@ export function createSession({ store, backend, clock = Date.now }: SessionDeps)
 			startDirect(context, conversationId, name),
 		listContacts: () => listContacts(context),
 		typingIn: (conversationId: ConversationId): string | null => typing.authorIn(conversationId),
+		sendTyping: (conversationId: ConversationId, isTyping: boolean): Promise<void> =>
+			outgoingTyping.update(conversationId, isTyping),
 		send: (
 			conversationId: ConversationId,
 			body: string,

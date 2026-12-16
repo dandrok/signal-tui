@@ -31,6 +31,7 @@ function fakeSession(contacts: readonly Contact[] = CONTACTS) {
 		},
 		listContacts: async () => contacts,
 		typingIn: () => null,
+		sendTyping: async () => undefined,
 		react: async () => undefined,
 		edit: async () => undefined,
 		remove: async () => undefined,

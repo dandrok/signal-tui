@@ -300,6 +300,7 @@ describe("Root E2E inline emoji completion in composer and edit prompt", () => {
 			},
 			markRead: async () => undefined,
 			typingIn: () => null,
+			sendTyping: async () => undefined,
 			react: async () => undefined,
 			edit: async (_cid, _target, body) => {
 				edits.push(body);

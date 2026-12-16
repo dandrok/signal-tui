@@ -10,6 +10,7 @@ import { useConversations } from "./hooks/useConversations";
 import { useIncomingNotices } from "./hooks/useIncomingNotices";
 import { useMarkRead } from "./hooks/useMarkRead";
 import { useOlderPage } from "./hooks/useOlderPage";
+import { useOutgoingTyping } from "./hooks/useOutgoingTyping";
 import { useRootState } from "./hooks/useRootState";
 import { useSearchMode } from "./hooks/useSearchMode";
 import { useThreadMessages } from "./hooks/useThreadMessages";
@@ -84,6 +85,8 @@ export function Root({
 			? undefined
 			: state.messagesByConversation[conversationId]?.[0]?.sentAt;
 
+	const isComposing = state.focus === "composer" && state.search === null && state.prompt === null;
+
 	useConversations(store, version, dispatch);
 	useThreadMessages(store, conversationId, version, dispatch);
 	useOlderPage(store, state.olderRequested, conversationId, oldestSentAt, dispatch);
@@ -91,6 +94,7 @@ export function Root({
 	useSearchMode(store, state.search?.query ?? null, dispatch);
 	useIncomingNotices(session, state.selectedId, oldestSentAt, write, notify, dispatch);
 	useWindowTitle(state.conversations, write);
+	useOutgoingTyping(session, conversationId, isComposing, state.draft);
 
 	// Asked again on its own timer rather than pushed: the notice expires, and the render that
 	// follows the expiry is what takes the line off the screen.

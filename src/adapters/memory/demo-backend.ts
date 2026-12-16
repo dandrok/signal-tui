@@ -171,6 +171,7 @@ export function createDemoBackend(options: DemoBackendOptions = {}): SignalBacke
 		// engine would have to send, and nobody on the other side is reading.
 		sendReceipt: async () => undefined,
 		sendReaction: async () => undefined,
+		sendTyping: async () => undefined,
 		deleteForEveryone: async () => undefined,
 		sendEdit: async () => undefined,
 		sendMessage: async (

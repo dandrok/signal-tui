@@ -7,7 +7,7 @@ import type {
 	SendResult,
 	SignalBackend,
 } from "../../../ports/backend";
-import { deleteParams, editParams, reactionParams, receiptParams, sendParams } from "../commands";
+import * as commands from "../commands";
 import { readContacts } from "./contacts";
 import { ProtocolErrorLog } from "./error-log";
 import { acceptNotification } from "./events";
@@ -96,7 +96,7 @@ export class SignalCliBackend implements SignalBackend {
 		replyTo?: ReplyTarget,
 		filePath?: string,
 	): Promise<SendResult> {
-		const params = sendParams({
+		const params = commands.sendParams({
 			conversationId,
 			body,
 			isGroup: this.#groupIds.has(conversationId),
@@ -117,20 +117,20 @@ export class SignalCliBackend implements SignalBackend {
 		if (timestamps.length === 0) {
 			return;
 		}
-		await this.#client.request("sendReceipt", receiptParams(recipient, timestamps, type));
+		await this.#client.request("sendReceipt", commands.receiptParams(recipient, timestamps, type));
 	}
 
 	async deleteForEveryone(conversationId: ConversationId, target: MessageRef): Promise<void> {
 		await this.#client.request(
 			"remoteDelete",
-			deleteParams(conversationId, target, this.#groupIds.has(conversationId)),
+			commands.deleteParams(conversationId, target, this.#groupIds.has(conversationId)),
 		);
 	}
 
 	async sendEdit(conversationId: ConversationId, target: MessageRef, body: string): Promise<void> {
 		await this.#client.request(
 			"send",
-			editParams({
+			commands.editParams({
 				conversationId,
 				target,
 				body,
@@ -145,7 +145,7 @@ export class SignalCliBackend implements SignalBackend {
 		emoji: string,
 		isRemove = false,
 	): Promise<void> {
-		const params = reactionParams({
+		const params = commands.reactionParams({
 			conversationId,
 			target,
 			emoji,
@@ -154,6 +154,14 @@ export class SignalCliBackend implements SignalBackend {
 			account: this.#account,
 		});
 		await this.#client.request("sendReaction", params);
+	}
+
+	async sendTyping(conversationId: ConversationId, isTyping: boolean): Promise<void> {
+		const isGroup = this.#groupIds.has(conversationId);
+		await this.#client.request(
+			"sendTyping",
+			commands.typingParams(conversationId, isGroup, isTyping),
+		);
 	}
 
 	/** Who the account knows, for the picker that starts a conversation (`contacts.ts`). */

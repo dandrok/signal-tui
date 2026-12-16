@@ -77,6 +77,8 @@ export interface Session {
 	 * fresh answer. Nothing about it is stored, which is why a restart never shows it.
 	 */
 	typingIn(conversationId: ConversationId): string | null;
+	/** Notifies the peer whether the user is actively typing in `conversationId` (best-effort, throttled). */
+	sendTyping(conversationId: ConversationId, isTyping: boolean): Promise<void>;
 	/** Resolves once every queued write has been applied. */
 	flush(): Promise<void>;
 	onChange(listener: () => void): () => void;
@@ -111,4 +113,12 @@ export interface SessionContext {
 	/** The thread name learned from an earlier `conversation-updated`, or "". */
 	readonly nameOf: (conversationId: ConversationId) => string;
 	readonly learnName: (conversationId: ConversationId, name: string) => void;
+	/**
+	 * Marks `conversationId` as mid-send so post-submit draft clearing omits STOP while the
+	 * send is pending, returning a finalizer called with whether the send succeeded (no trailing
+	 * STOP on success; best-effort STOP on failure unless typing resumed in that thread).
+	 */
+	readonly clearSentTyping: (
+		conversationId: ConversationId,
+	) => (succeeded: boolean) => Promise<void>;
 }

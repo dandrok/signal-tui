@@ -269,6 +269,7 @@ export class FakeBackend implements SignalBackend {
 		filePath?: string;
 	}> = [];
 	failStart = false;
+	failSend = false;
 	#listeners = new Set<(event: BackendEvent) => void>();
 
 	async start(): Promise<void> {
@@ -308,6 +309,9 @@ export class FakeBackend implements SignalBackend {
 		replyTo?: ReplyTarget,
 		filePath?: string,
 	): Promise<{ timestamp: number | undefined }> {
+		if (this.failSend) {
+			throw new Error("send rejected");
+		}
 		this.sent.push({
 			conversationId,
 			body,
@@ -355,6 +359,16 @@ export class FakeBackend implements SignalBackend {
 			throw new Error("delete rejected");
 		}
 		this.deletions.push({ conversationId, target });
+	}
+
+	readonly typingCalls: Array<{ conversationId: string; isTyping: boolean }> = [];
+	failTyping = false;
+
+	async sendTyping(conversationId: string, isTyping: boolean): Promise<void> {
+		if (this.failTyping) {
+			throw new Error("typing rejected");
+		}
+		this.typingCalls.push({ conversationId, isTyping });
 	}
 
 	subscribe(listener: (event: BackendEvent) => void): () => void {

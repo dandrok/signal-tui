@@ -38,6 +38,7 @@ const fakeSession = (): { session: Session; calls: Calls } => {
 			send: async () => undefined,
 			markRead: async () => undefined,
 			typingIn: () => null,
+			sendTyping: async () => undefined,
 			react: async () => undefined,
 			edit: async (conversationId, target, body) => {
 				calls.edits.push({ conversationId, target, body });
