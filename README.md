@@ -1,8 +1,10 @@
 # signal-tui
 
 A terminal Signal client. Ink + Bun, local-first: messages live in SQLite on your
-machine, and the TUI never touches the network itself — it drives
-[`signal-cli`](https://github.com/AsamK/signal-cli) over JSON-RPC on stdio.
+machine, all Signal traffic runs solely through
+[`signal-cli`](https://github.com/AsamK/signal-cli) over JSON-RPC on stdio, and the only
+network request the TUI makes is an optional 24-hour cached version check against npm
+(disable via `NO_UPDATE_NOTIFIER=1` or `SIGNAL_TUI_NO_UPDATE_CHECK=1`).
 
 **Status: pre-1.0 — a full-screen client that moves files both ways, and a demo you can
 talk to.** Read, send, start a conversation with a contact or a number, groups, replies, reactions,
@@ -216,9 +218,9 @@ flowchart LR
   store --> pane["pane window<br/>measured in rows"]
 ```
 
-What that buys you: the network and the crypto belong to `signal-cli`; this project
-owns the cache, the search index and the screen. Killing the TUI loses nothing but
-the last second of typing.
+What that buys you: all Signal messaging traffic and crypto belong to `signal-cli`; this
+project owns the local cache, the search index, and the screen (plus the 24-hour cached
+npm version check, when enabled). Killing the TUI loses nothing but the last second of typing.
 
 ## What works
 
