@@ -6,6 +6,14 @@ Notable changes, newest first. This file starts at 0.1.0 — earlier versions ar
 `0.6.0` is the release where the terminal becomes the app's: it takes the screen over the way
 lazygit does, and the thread starts looking like a conversation rather than a log.
 
+## [0.10.1](https://github.com/dandrok/signal-tui/compare/v0.10.0...v0.10.1) (2026-12-16)
+
+
+### Fixed
+
+* **signal:** resolve inline mentions in message text ([7a7bc32](https://github.com/dandrok/signal-tui/commit/7a7bc32e6ad6406fda5e8e47b9e19151618b7f2f))
+* **signal:** resolve inline mentions in message text ([3e379b0](https://github.com/dandrok/signal-tui/commit/3e379b0264ffefb05c8d9c89851b1bb7d7f0709e))
+
 ## [0.10.0](https://github.com/dandrok/signal-tui/compare/v0.9.0...v0.10.0) (2026-12-16)
 
 
