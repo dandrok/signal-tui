@@ -19,6 +19,7 @@ import {
 	readConversations,
 	readMessages,
 	readMessagesBefore,
+	readMessagesFrom,
 	searchMessages,
 } from "./read-messages";
 import { applyReceiptRows } from "./receipts";
@@ -103,6 +104,15 @@ export class SqliteMessageStore implements MessageStore {
 
 	async listAllMessages(conversationId: ConversationId): Promise<readonly Message[]> {
 		return hydrateMessages(this.#db, readAllMessages(this.#db, conversationId).map(toMessage));
+	}
+
+	async listMessagesFrom(
+		conversationId: ConversationId,
+		fromSentAt: number,
+		contextLimit = this.#messageLimit,
+	): Promise<{ readonly messages: readonly Message[]; readonly hasMore: boolean }> {
+		const { rows, hasMore } = readMessagesFrom(this.#db, conversationId, fromSentAt, contextLimit);
+		return { messages: hydrateMessages(this.#db, rows.map(toMessage)), hasMore };
 	}
 
 	async search(query: string, limit = this.#searchLimit): Promise<readonly Message[]> {

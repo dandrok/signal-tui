@@ -1,4 +1,5 @@
 import { sameSelection, selectionOf, textBuffer } from "../../domain/text-edit";
+import { anchorScroll, withoutJump } from "./history-helpers";
 import type { Action, AppState } from "./types";
 
 /**
@@ -25,7 +26,7 @@ export function reduceSearch(state: AppState, action: SearchAction): AppState {
 	switch (action.type) {
 		case "search-opened":
 			return {
-				...state,
+				...withoutJump(state),
 				focus: "conversations",
 				search: { query: "", results: [], selectedIndex: 0, ran: false },
 			};
@@ -91,12 +92,38 @@ export function reduceSearch(state: AppState, action: SearchAction): AppState {
 			// Jump by conversation, not by row: the hit's conversation is what the user picked,
 			// and an index would go stale the moment the list reorders.
 			const known = state.conversations.some((entry) => entry.id === hit.conversationId);
+			const nextSelectedId = known ? hit.conversationId : state.selectedId;
+			const base = withoutJump(state);
+			if (!known || nextSelectedId === null) {
+				return {
+					...base,
+					search: null,
+					selectedId: nextSelectedId,
+					scroll: 0,
+					focus: "conversations",
+				};
+			}
+			const loaded = state.messagesByConversation[nextSelectedId] ?? [];
+			const alreadyLoaded = loaded.some((entry) => entry.id === hit.id);
+			const switched = nextSelectedId !== state.selectedId;
 			return {
-				...state,
+				...base,
 				search: null,
-				selectedId: known ? hit.conversationId : state.selectedId,
-				scroll: 0,
-				focus: "conversations",
+				selectedId: nextSelectedId,
+				scroll: alreadyLoaded ? anchorScroll(loaded, hit.id, 0) : 0,
+				focus: "messages",
+				replyToId: switched ? null : state.replyToId,
+				prompt: switched ? null : state.prompt,
+				olderRequested: false,
+				...(alreadyLoaded && !switched
+					? {}
+					: {
+							jumpTarget: {
+								conversationId: nextSelectedId,
+								messageId: hit.id,
+								sentAt: hit.sentAt,
+							},
+						}),
 			};
 		}
 		default:

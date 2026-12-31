@@ -52,6 +52,9 @@ export function selectedSearchResult(state: AppState): Message | undefined {
 
 /** The message the pane's scroll offset points at, resolved through `../reply`. */
 export function pointedMessage(state: AppState): Message | undefined {
+	if (state.jumpTarget !== undefined) {
+		return undefined;
+	}
 	const messages = selectedMessages(state);
 	if (messages.length === 0) {
 		return undefined;

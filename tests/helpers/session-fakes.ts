@@ -72,6 +72,22 @@ export class RecordingStore implements MessageStore {
 			.slice(-limit);
 	}
 
+	async listMessagesFrom(
+		conversationId: string,
+		fromSentAt: number,
+		contextLimit = 50,
+	): Promise<{ readonly messages: readonly Message[]; readonly hasMore: boolean }> {
+		const ordered = [...(this.messages.get(conversationId) ?? [])].sort(
+			(left, right) => left.sentAt - right.sentAt,
+		);
+		const safeContext = Math.max(0, contextLimit);
+		const before = ordered.filter((entry) => entry.sentAt < fromSentAt);
+		const hasMore = before.length > safeContext;
+		const context = safeContext === 0 ? [] : before.slice(-safeContext);
+		const tail = ordered.filter((entry) => entry.sentAt >= fromSentAt);
+		return { messages: [...context, ...tail], hasMore };
+	}
+
 	async listAllMessages(conversationId: string): Promise<readonly Message[]> {
 		return this.messages.get(conversationId) ?? [];
 	}

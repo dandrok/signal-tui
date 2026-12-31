@@ -3,6 +3,7 @@ import type { Contact, Conversation, ConversationId, Message, MessageId } from "
 import type { AttachCandidate } from "../usecases/attach";
 import type { OpenFile } from "../usecases/open";
 import type { EmojiPickerState, PromptKind, PromptState } from "./prompt-types";
+import type { JumpTarget, SearchState } from "./search-types";
 
 /**
  * The shape of app state, and the vocabulary its transitions speak.
@@ -21,18 +22,7 @@ export interface Notice {
 	readonly text: string;
 }
 
-/** Search is a mode, not a pane: while it is open the keyboard belongs to it. */
-export interface SearchState {
-	readonly query: string;
-	/** Cursor and selection in `query` when not collapsed at the end. */
-	readonly selection?: TextSelection;
-	readonly results: readonly Message[];
-	readonly selectedIndex: number;
-	/** True once a query has been run, so "no results" is distinguishable. */
-	readonly ran: boolean;
-}
-
-export type { EmojiPickerState, PromptKind, PromptState };
+export type { EmojiPickerState, JumpTarget, PromptKind, PromptState, SearchState };
 
 export interface AppState {
 	readonly conversations: readonly Conversation[];
@@ -73,6 +63,7 @@ export interface AppState {
 	readonly historyComplete: Readonly<Record<ConversationId, true>>;
 	readonly notice: Notice | null;
 	readonly search: SearchState | null;
+	readonly jumpTarget?: JumpTarget;
 	readonly prompt: PromptState | null;
 	/**
 	 * True once the user confirmed that `o` may launch a file, for the rest of this run.
@@ -183,6 +174,18 @@ export type Action =
 	| { readonly type: "search-results"; readonly results: readonly Message[] }
 	| { readonly type: "search-moved"; readonly delta: number }
 	| { readonly type: "search-selected" }
+	| {
+			readonly type: "jump-loaded";
+			readonly conversationId: ConversationId;
+			readonly messageId: MessageId;
+			readonly messages: readonly Message[];
+			readonly hasMore: boolean;
+	  }
+	| {
+			readonly type: "jump-failed";
+			readonly conversationId: ConversationId;
+			readonly messageId: MessageId;
+	  }
 	/**
 	 * Selects a conversation by id, for the one case where the list has not caught up yet: a
 	 * thread created from the `new` prompt is written by the session, and the reload that follows

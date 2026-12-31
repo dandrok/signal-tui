@@ -16,6 +16,7 @@ import {
 	readConversations,
 	readMessages,
 	readMessagesBefore,
+	readMessagesFrom,
 	searchMessages,
 } from "./read";
 import { receiptIn } from "./receipts";
@@ -44,6 +45,10 @@ export class InMemoryStore implements MessageStore {
 		this.#messages = messages;
 	}
 
+	#reads() {
+		return [this.#messages, this.#reactions, this.#hidden] as const;
+	}
+
 	async listConversations(): Promise<readonly Conversation[]> {
 		return readConversations(this.#conversations);
 	}
@@ -52,7 +57,7 @@ export class InMemoryStore implements MessageStore {
 		conversationId: ConversationId,
 		limit = DEFAULT_LIMIT,
 	): Promise<readonly Message[]> {
-		return readMessages(this.#messages, this.#reactions, this.#hidden, conversationId, limit);
+		return readMessages(...this.#reads(), conversationId, limit);
 	}
 
 	async listMessagesBefore(
@@ -60,22 +65,23 @@ export class InMemoryStore implements MessageStore {
 		beforeSentAt: number,
 		limit = DEFAULT_LIMIT,
 	): Promise<readonly Message[]> {
-		return readMessagesBefore(
-			this.#messages,
-			this.#reactions,
-			this.#hidden,
-			conversationId,
-			beforeSentAt,
-			limit,
-		);
+		return readMessagesBefore(...this.#reads(), conversationId, beforeSentAt, limit);
 	}
 
 	async listAllMessages(conversationId: ConversationId): Promise<readonly Message[]> {
-		return readAllMessages(this.#messages, this.#reactions, this.#hidden, conversationId);
+		return readAllMessages(...this.#reads(), conversationId);
+	}
+
+	async listMessagesFrom(
+		conversationId: ConversationId,
+		fromSentAt: number,
+		contextLimit = DEFAULT_LIMIT,
+	): Promise<{ readonly messages: readonly Message[]; readonly hasMore: boolean }> {
+		return readMessagesFrom(...this.#reads(), conversationId, fromSentAt, contextLimit);
 	}
 
 	async search(query: string, limit = 20): Promise<readonly Message[]> {
-		return searchMessages(this.#messages, this.#reactions, this.#hidden, query, limit);
+		return searchMessages(...this.#reads(), query, limit);
 	}
 
 	async upsertConversation(conversation: Conversation): Promise<void> {

@@ -8,6 +8,7 @@ import type { MessageStore } from "../ports/store";
 import { App } from "./App";
 import { useConversations } from "./hooks/useConversations";
 import { useIncomingNotices } from "./hooks/useIncomingNotices";
+import { useJumpToMessage } from "./hooks/useJumpToMessage";
 import { useMarkRead } from "./hooks/useMarkRead";
 import { useOlderPage } from "./hooks/useOlderPage";
 import { useOutgoingTyping } from "./hooks/useOutgoingTyping";
@@ -90,6 +91,7 @@ export function Root({
 	useConversations(store, version, dispatch);
 	useThreadMessages(store, conversationId, version, dispatch);
 	useOlderPage(store, state.olderRequested, conversationId, oldestSentAt, dispatch);
+	useJumpToMessage(store, state.jumpTarget, dispatch);
 	useMarkRead(session, conversationId, version);
 	useSearchMode(store, state.search?.query ?? null, dispatch);
 	useIncomingNotices(session, state.selectedId, oldestSentAt, write, notify, dispatch);

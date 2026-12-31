@@ -1,5 +1,7 @@
 import { sameSelection, selectionOf, textBuffer } from "../../domain/text-edit";
+import type { ConversationId } from "../../domain/types";
 import { FOCUS_ORDER } from "./empty";
+import { withoutJump } from "./history-helpers";
 import { sameEmojiState, syncEmojiState } from "./reduce-emoji";
 import { selectedConversation, selectedIndex } from "./selectors";
 import type { Action, AppState } from "./types";
@@ -9,6 +11,32 @@ import type { Action, AppState } from "./types";
  * is scrolled, and what the composer holds. They are one subject: nothing here reads a
  * message's content, so none of them needs the reply, history or search rules.
  */
+
+/** Switches the active thread and drops ephemeral state tied to the previous one. */
+function selectThread(state: AppState, selectedId: ConversationId | null): AppState {
+	return {
+		...withoutJump(state),
+		selectedId,
+		scroll: 0,
+		replyToId: null,
+		prompt: null,
+		olderRequested: false,
+	};
+}
+
+function moveConversation(state: AppState, delta: number): AppState {
+	const current = selectedIndex(state);
+	if (current === -1) {
+		return state;
+	}
+	const lastIndex = Math.max(0, state.conversations.length - 1);
+	const nextIndex = Math.min(lastIndex, Math.max(0, current + delta));
+	if (nextIndex === current) {
+		return state;
+	}
+	const next = state.conversations[nextIndex];
+	return next === undefined ? state : selectThread(state, next.id);
+}
 
 type SelectionAction = Extract<
 	Action,
@@ -38,57 +66,17 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 			// cursor, and then to the top of the list.
 			const stillThere = action.conversations.some((entry) => entry.id === state.selectedId);
 			const selectedId = stillThere ? state.selectedId : (action.conversations[0]?.id ?? null);
-			return {
-				...state,
-				conversations: action.conversations,
-				selectedId,
-				// Only a different conversation starts at its newest message. A reorder keeps
-				// the offset because it is still the same thread.
-				scroll: selectedId === state.selectedId ? state.scroll : 0,
-				// A reply belongs to the thread it was started in.
-				replyToId: selectedId === state.selectedId ? state.replyToId : null,
-				// A prompt names a row in one thread, so it goes with the reply.
-				prompt: selectedId === state.selectedId ? state.prompt : null,
-				// So does a page request: leaving it pending would load history for whoever is
-				// selected when the read lands, and shift a pane nobody asked to move.
-				olderRequested: selectedId === state.selectedId ? state.olderRequested : false,
-			};
-		}
-		case "move-selection": {
-			const current = selectedIndex(state);
-			if (current === -1) {
-				return state;
+			if (selectedId === state.selectedId) {
+				return { ...state, conversations: action.conversations };
 			}
-			const lastIndex = Math.max(0, state.conversations.length - 1);
-			const nextIndex = Math.min(lastIndex, Math.max(0, current + action.delta));
-			const next = state.conversations[nextIndex];
-			return next === undefined || nextIndex === current
-				? state
-				: // A different conversation always starts at its newest message. The other way
-					// round, the pane would open mid-history and look stale.
-					{
-						...state,
-						selectedId: next.id,
-						scroll: 0,
-						replyToId: null,
-						prompt: null,
-						olderRequested: false,
-					};
+			return selectThread({ ...state, conversations: action.conversations }, selectedId);
 		}
+		case "move-selection":
+			return moveConversation(state, action.delta);
 		case "conversation-selected": {
 			// Already there is a no-op that keeps its identity: a reload follows every write, and a
 			// state that changes for nothing re-renders the panes and re-runs their effects.
-			if (state.selectedId === action.id) {
-				return state;
-			}
-			return {
-				...state,
-				selectedId: action.id,
-				scroll: 0,
-				replyToId: null,
-				prompt: null,
-				olderRequested: false,
-			};
+			return state.selectedId === action.id ? state : selectThread(state, action.id);
 		}
 		case "focus":
 			return state.focus === action.focus ? state : { ...state, focus: action.focus };
@@ -108,7 +96,10 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 			const available = id === undefined ? 0 : (state.messagesByConversation[id]?.length ?? 0);
 			const furthest = Math.max(0, available - 1);
 			const next = Math.min(Math.max(0, state.scroll + action.delta), furthest);
-			return next === state.scroll ? state : { ...state, scroll: next };
+			if (next === state.scroll) {
+				return state;
+			}
+			return { ...withoutJump(state), scroll: next };
 		}
 		case "draft-changed": {
 			// Only the transient send confirmation is cleared when text changes; cursor moves keep notices.

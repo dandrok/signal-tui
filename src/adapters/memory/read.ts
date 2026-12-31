@@ -80,6 +80,28 @@ export function readAllMessages(
 	).map((entry) => hydrate(entry, reactions.get(entry.id)));
 }
 
+export function readMessagesFrom(
+	messages: readonly Message[],
+	reactions: ReadonlyMap<string, readonly Reaction[]>,
+	hidden: ReadonlySet<string>,
+	conversationId: ConversationId,
+	fromSentAt: number,
+	contextLimit = DEFAULT_LIMIT,
+): { readonly messages: readonly Message[]; readonly hasMore: boolean } {
+	const safeContext = Math.max(0, contextLimit);
+	const ordered = inSendOrder(
+		visible(messages, hidden).filter((entry) => entry.conversationId === conversationId),
+	);
+	const before = ordered.filter((entry) => entry.sentAt < fromSentAt);
+	const hasMore = before.length > safeContext;
+	const context = safeContext === 0 ? [] : before.slice(-safeContext);
+	const tail = ordered.filter((entry) => entry.sentAt >= fromSentAt);
+	return {
+		messages: [...context, ...tail].map((entry) => hydrate(entry, reactions.get(entry.id))),
+		hasMore,
+	};
+}
+
 export function searchMessages(
 	messages: readonly Message[],
 	reactions: ReadonlyMap<string, readonly Reaction[]>,

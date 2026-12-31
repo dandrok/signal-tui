@@ -4,6 +4,7 @@ import type { AppState } from "../src/app/state";
 import {
 	emptyState,
 	FOCUS_ORDER,
+	pointedMessage,
 	reduce,
 	selectedConversation,
 	selectedIndex,
@@ -259,14 +260,145 @@ describe("search mode", () => {
 		expect(state.search?.selectedIndex).toBe(0);
 	});
 
-	test("selecting a result jumps to its conversation and closes search", () => {
+	test("selecting a result jumps to its conversation, focuses messages, and schedules jump when unloaded", () => {
 		const target = demoMessages.find((entry) => entry.conversationId !== demoConversations[0]?.id);
-		let state = reduce(opened(), { type: "search-results", results: target ? [target] : [] });
+		expect(target).toBeDefined();
+		if (target === undefined) return;
+		let state = reduce(opened(), { type: "search-results", results: [target] });
 
 		state = reduce(state, { type: "search-selected" });
 
 		expect(state.search).toBeNull();
-		expect(selectedConversation(state)?.id).toBe(target?.conversationId);
+		expect(selectedConversation(state)?.id).toBe(target.conversationId);
+		expect(state.focus).toBe("messages");
+		expect(state.jumpTarget).toEqual({
+			conversationId: target.conversationId,
+			messageId: target.id,
+			sentAt: target.sentAt,
+		});
+	});
+
+	test("selecting an already-loaded hit in the current thread points directly to it", () => {
+		const threadMessages = demoMessages.filter((entry) => entry.conversationId === "c-signal-devs");
+		const target = threadMessages[0];
+		expect(target).toBeDefined();
+		if (target === undefined) return;
+		let state = reduce(opened(), {
+			type: "messages-loaded",
+			conversationId: "c-signal-devs",
+			messages: threadMessages,
+		});
+		state = reduce(state, { type: "search-opened" });
+		state = reduce(state, { type: "search-results", results: [target] });
+
+		state = reduce(state, { type: "search-selected" });
+
+		expect(state.focus).toBe("messages");
+		expect(state.jumpTarget).toBeUndefined();
+		expect(pointedMessage(state)?.id).toBe(target.id);
+	});
+
+	test("jump-loaded populates history, scrolls to the hit, and ignores stale completions", () => {
+		const threadMessages = demoMessages.filter((entry) => entry.conversationId === "c-family");
+		const target = threadMessages[0];
+		expect(target).toBeDefined();
+		if (target === undefined) return;
+		let state = reduce(opened(), { type: "search-results", results: [target] });
+		state = reduce(state, { type: "search-selected" });
+
+		// Stale load for a different target is ignored.
+		expect(
+			reduce(state, {
+				type: "jump-loaded",
+				conversationId: "c-family",
+				messageId: "other-id",
+				messages: threadMessages,
+				hasMore: false,
+			}),
+		).toBe(state);
+
+		const jumped = reduce(state, {
+			type: "jump-loaded",
+			conversationId: target.conversationId,
+			messageId: target.id,
+			messages: threadMessages,
+			hasMore: false,
+		});
+
+		expect(jumped.jumpTarget).toBeUndefined();
+		expect(jumped.historyComplete[target.conversationId]).toBe(true);
+		expect(pointedMessage(jumped)?.id).toBe(target.id);
+	});
+
+	test("manual navigation or matching jump-failed clears a pending jumpTarget", () => {
+		const target = demoMessages.find((entry) => entry.conversationId !== demoConversations[0]?.id);
+		expect(target).toBeDefined();
+		if (target === undefined) return;
+		let state = reduce(opened(), { type: "search-results", results: [target] });
+		state = reduce(state, { type: "search-selected" });
+		expect(state.jumpTarget).toBeDefined();
+
+		// Stale failure from an earlier jump must not clear the newer target.
+		expect(
+			reduce(state, {
+				type: "jump-failed",
+				conversationId: target.conversationId,
+				messageId: "stale-id",
+			}),
+		).toBe(state);
+
+		expect(
+			reduce(state, {
+				type: "jump-failed",
+				conversationId: target.conversationId,
+				messageId: target.id,
+			}).jumpTarget,
+		).toBeUndefined();
+		expect(reduce(state, { type: "move-selection", delta: -1 }).jumpTarget).toBeUndefined();
+		expect(reduce(state, { type: "search-opened" }).jumpTarget).toBeUndefined();
+	});
+
+	test("jump-loaded reports when the target is unavailable and drops stale reply targets", () => {
+		const threadMessages = demoMessages.filter((entry) => entry.conversationId === "c-signal-devs");
+		const oldReply = threadMessages[0];
+		const newerTarget = threadMessages.at(-1);
+		expect(oldReply).toBeDefined();
+		expect(newerTarget).toBeDefined();
+		if (oldReply === undefined || newerTarget === undefined) return;
+
+		let state = reduce(opened(), {
+			type: "messages-loaded",
+			conversationId: "c-signal-devs",
+			messages: threadMessages,
+		});
+		state = { ...state, replyToId: oldReply.id };
+		state = reduce(state, { type: "search-opened" });
+		state = reduce(state, { type: "search-results", results: [newerTarget] });
+		state = reduce(state, { type: "search-selected" });
+
+		// Simulate switching to a jump target whose message is missing/hidden on reload.
+		const pending = {
+			...state,
+			jumpTarget: {
+				conversationId: "c-signal-devs",
+				messageId: "missing-id",
+				sentAt: newerTarget.sentAt,
+			},
+		};
+		expect(pointedMessage(pending)).toBeUndefined();
+		expect(reduce(pending, { type: "reply-started" })).toBe(pending);
+		expect(reduce(pending, { type: "prompt-opened", kind: "reaction" })).toBe(pending);
+
+		const missed = reduce(pending, {
+			type: "jump-loaded",
+			conversationId: "c-signal-devs",
+			messageId: "missing-id",
+			messages: [newerTarget],
+			hasMore: false,
+		});
+		expect(missed.scroll).toBe(0);
+		expect(missed.replyToId).toBeNull();
+		expect(missed.notice).toEqual({ kind: "info", text: "message no longer available" });
 	});
 
 	test("selecting with no results changes nothing", () => {
