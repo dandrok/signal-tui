@@ -6,6 +6,21 @@ Notable changes, newest first. This file starts at 0.1.0 — earlier versions ar
 `0.6.0` is the release where the terminal becomes the app's: it takes the screen over the way
 lazygit does, and the thread starts looking like a conversation rather than a log.
 
+## [0.12.1](https://github.com/dandrok/signal-tui/compare/v0.12.0...v0.12.1) (2026-12-31)
+
+
+### Fixed
+
+* **search:** address CodeRabbit jump edge cases and extract shared helpers ([533c78e](https://github.com/dandrok/signal-tui/commit/533c78e9341f625dd03acf895255c258d80d31da))
+* **search:** guard pointedMessage until jumpTarget resolves ([3f35db7](https://github.com/dandrok/signal-tui/commit/3f35db7bf4d492777fd0bd28b75415407815b37b))
+* **search:** jump to selected message instead of newest tail ([7046378](https://github.com/dandrok/signal-tui/commit/704637898d4b7384abadb02a625d6f4ebc45678a))
+* **search:** jump to selected message instead of newest tail ([d40afff](https://github.com/dandrok/signal-tui/commit/d40afffdbc7c73a36380736cfe8b98f1229fd6a4))
+
+
+### Internal
+
+* **state:** simplify jump and selection conditions ([3fe90fc](https://github.com/dandrok/signal-tui/commit/3fe90fc71867ef84d8b53ddf1bbf8c82bb2a9cdc))
+
 ## [0.12.0](https://github.com/dandrok/signal-tui/compare/v0.11.0...v0.12.0) (2026-12-16)
 
 
