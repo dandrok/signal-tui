@@ -25,11 +25,10 @@ export function matchesJumpTarget(
 	conversationId: ConversationId,
 	messageId: MessageId,
 ): boolean {
-	return (
-		target !== undefined &&
-		target.conversationId === conversationId &&
-		target.messageId === messageId
-	);
+	if (target === undefined) {
+		return false;
+	}
+	return target.conversationId === conversationId && target.messageId === messageId;
 }
 
 /** Resolves the scroll offset keeping `targetId` pointed at, or clamps `fallback`. */
@@ -38,10 +37,14 @@ export function anchorScroll(
 	targetId: MessageId | undefined,
 	fallback: number,
 ): number {
-	const index = targetId === undefined ? -1 : messages.findIndex((entry) => entry.id === targetId);
-	return index !== -1
-		? messages.length - 1 - index
-		: Math.min(Math.max(0, fallback), Math.max(0, messages.length - 1));
+	if (targetId !== undefined) {
+		const index = messages.findIndex((entry) => entry.id === targetId);
+		if (index !== -1) {
+			return messages.length - 1 - index;
+		}
+	}
+	const maxScroll = Math.max(0, messages.length - 1);
+	return Math.min(Math.max(0, fallback), maxScroll);
 }
 
 /** Keeps `replyToId` only when it remains present and answerable in `messages`. */

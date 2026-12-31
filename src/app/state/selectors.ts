@@ -52,16 +52,15 @@ export function selectedSearchResult(state: AppState): Message | undefined {
 
 /** The message the pane's scroll offset points at, resolved through `../reply`. */
 export function pointedMessage(state: AppState): Message | undefined {
+	if (state.jumpTarget !== undefined) {
+		return undefined;
+	}
 	const messages = selectedMessages(state);
 	if (messages.length === 0) {
 		return undefined;
 	}
 	const offset = Math.min(Math.max(0, state.scroll), messages.length - 1);
-	const candidate = messages[messages.length - 1 - offset];
-	if (state.jumpTarget !== undefined && candidate?.id !== state.jumpTarget.messageId) {
-		return undefined;
-	}
-	return candidate;
+	return messages[messages.length - 1 - offset];
 }
 
 /** What a submitted draft would send as its reply, or null when it would not send one. */

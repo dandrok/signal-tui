@@ -24,6 +24,20 @@ function selectThread(state: AppState, selectedId: ConversationId | null): AppSt
 	};
 }
 
+function moveConversation(state: AppState, delta: number): AppState {
+	const current = selectedIndex(state);
+	if (current === -1) {
+		return state;
+	}
+	const lastIndex = Math.max(0, state.conversations.length - 1);
+	const nextIndex = Math.min(lastIndex, Math.max(0, current + delta));
+	if (nextIndex === current) {
+		return state;
+	}
+	const next = state.conversations[nextIndex];
+	return next === undefined ? state : selectThread(state, next.id);
+}
+
 type SelectionAction = Extract<
 	Action,
 	{
@@ -57,16 +71,8 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 			}
 			return selectThread({ ...state, conversations: action.conversations }, selectedId);
 		}
-		case "move-selection": {
-			const current = selectedIndex(state);
-			if (current === -1) {
-				return state;
-			}
-			const lastIndex = Math.max(0, state.conversations.length - 1);
-			const nextIndex = Math.min(lastIndex, Math.max(0, current + action.delta));
-			const next = state.conversations[nextIndex];
-			return next === undefined || nextIndex === current ? state : selectThread(state, next.id);
-		}
+		case "move-selection":
+			return moveConversation(state, action.delta);
 		case "conversation-selected": {
 			// Already there is a no-op that keeps its identity: a reload follows every write, and a
 			// state that changes for nothing re-renders the panes and re-runs their effects.
