@@ -11,9 +11,6 @@ import type { AppState } from "./types";
  * copies of that rule would let the composer draw a quote the send path refuses.
  */
 export function startReply(state: AppState): AppState {
-	if (state.jumpTarget !== undefined) {
-		return state;
-	}
 	const target = pointedMessage(state);
 	const conversation = selectedConversation(state);
 	// Nothing to answer (an empty thread), or a row that is gone and cannot be answered at

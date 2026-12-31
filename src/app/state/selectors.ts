@@ -57,7 +57,11 @@ export function pointedMessage(state: AppState): Message | undefined {
 		return undefined;
 	}
 	const offset = Math.min(Math.max(0, state.scroll), messages.length - 1);
-	return messages[messages.length - 1 - offset];
+	const candidate = messages[messages.length - 1 - offset];
+	if (state.jumpTarget !== undefined && candidate?.id !== state.jumpTarget.messageId) {
+		return undefined;
+	}
+	return candidate;
 }
 
 /** What a submitted draft would send as its reply, or null when it would not send one. */

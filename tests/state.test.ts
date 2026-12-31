@@ -385,7 +385,9 @@ describe("search mode", () => {
 				sentAt: newerTarget.sentAt,
 			},
 		};
+		expect(pointedMessage(pending)).toBeUndefined();
 		expect(reduce(pending, { type: "reply-started" })).toBe(pending);
+		expect(reduce(pending, { type: "prompt-opened", kind: "reaction" })).toBe(pending);
 
 		const missed = reduce(pending, {
 			type: "jump-loaded",
