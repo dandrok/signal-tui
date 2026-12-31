@@ -25,6 +25,7 @@ export type {
 	AppState,
 	EmojiPickerState,
 	Focus,
+	JumpTarget,
 	Notice,
 	NoticeKind,
 	PromptKind,

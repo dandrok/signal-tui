@@ -96,4 +96,21 @@ describe("SqliteMessageStore scrollback", () => {
 
 		expect(page.map((entry) => entry.conversationId)).toEqual(Array(5).fill(CONVERSATION));
 	});
+
+	test("listMessagesFrom loads from sentAt onward with preceding context and exact hasMore", async () => {
+		const store = await seeded(120);
+
+		// Target at index 30 (sentAt = 1300) with contextLimit 10 -> rows 20..119, older rows remain.
+		const mid = await store.listMessagesFrom(CONVERSATION, 1_300, 10);
+		expect(mid.hasMore).toBe(true);
+		expect(mid.messages[0]?.body).toBe("message-20");
+		expect(mid.messages.at(-1)?.body).toBe("message-119");
+		expect(mid.messages).toHaveLength(100);
+
+		// Target at index 10 with contextLimit 10 -> rows 0..119, no older rows left.
+		const exactStart = await store.listMessagesFrom(CONVERSATION, 1_100, 10);
+		expect(exactStart.hasMore).toBe(false);
+		expect(exactStart.messages[0]?.body).toBe("message-0");
+		expect(exactStart.messages).toHaveLength(120);
+	});
 });

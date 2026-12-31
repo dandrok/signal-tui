@@ -1,6 +1,6 @@
-import type { ConversationId, Message } from "../../domain/types";
+import type { ConversationId, Message, MessageId } from "../../domain/types";
 import { canAnswerIn } from "../reply";
-import { selectedConversation } from "./selectors";
+import { pointedMessage, selectedConversation } from "./selectors";
 import type { Action, AppState } from "./types";
 
 /**
@@ -34,10 +34,33 @@ function withoutKey(
 
 type LoadedAction = Extract<Action, { type: "messages-loaded" }>;
 type OlderAction = Extract<Action, { type: "older-loaded" }>;
+type JumpLoadedAction = Extract<Action, { type: "jump-loaded" }>;
+
+/** Resolves the scroll offset keeping `targetId` pointed at, or clamps `fallback`. */
+export function anchorScroll(
+	messages: readonly Message[],
+	targetId: MessageId | undefined,
+	fallback: number,
+): number {
+	if (targetId !== undefined) {
+		const index = messages.findIndex((entry) => entry.id === targetId);
+		if (index !== -1) {
+			return messages.length - 1 - index;
+		}
+	}
+	return Math.min(Math.max(0, fallback), Math.max(0, messages.length - 1));
+}
 
 export function applyMessagesLoaded(state: AppState, action: LoadedAction): AppState {
 	const loaded = action.messages;
 	const previous = state.messagesByConversation[action.conversationId] ?? [];
+	const forSelected = action.conversationId === state.selectedId;
+	const anchorId =
+		forSelected && state.jumpTarget?.conversationId === action.conversationId
+			? state.jumpTarget.messageId
+			: forSelected && state.scroll > 0
+				? pointedMessage(state)?.id
+				: undefined;
 	// History the user walked back to survives a reload. The fresh page is the newest
 	// slice, so everything older than its first row is kept ahead of it — otherwise an
 	// incoming message would throw away the pages behind it and the pane would jump.
@@ -56,7 +79,6 @@ export function applyMessagesLoaded(state: AppState, action: LoadedAction): AppS
 	// delete-for-everyone and a timer both keep the row and blank its text. Keeping
 	// the target in that case is what makes the composer claim a reply the send path
 	// then refuses — the message goes out plain and the user is told nothing.
-	const forSelected = action.conversationId === state.selectedId;
 	const stillAnswerable =
 		state.replyToId !== null &&
 		merged.some(
@@ -69,7 +91,7 @@ export function applyMessagesLoaded(state: AppState, action: LoadedAction): AppS
 			[action.conversationId]: merged,
 		},
 		// The window is anchored to the newest message, so the offset cannot exceed it.
-		scroll: Math.min(state.scroll, Math.max(0, merged.length - 1)),
+		scroll: forSelected ? anchorScroll(merged, anchorId, state.scroll) : state.scroll,
 		replyToId:
 			state.replyToId !== null && (!forSelected || stillAnswerable) ? state.replyToId : null,
 		// Rows were dropped, so anything known about the beginning is no longer true.
@@ -88,7 +110,8 @@ export function requestOlder(state: AppState): AppState {
 	) {
 		return state;
 	}
-	return { ...state, olderRequested: true };
+	const { jumpTarget: _dropped, ...base } = state;
+	return { ...base, olderRequested: true };
 }
 
 export function applyOlderLoaded(state: AppState, action: OlderAction): AppState {
@@ -120,6 +143,38 @@ export function applyOlderLoaded(state: AppState, action: OlderAction): AppState
 
 export function releaseOlder(state: AppState): AppState {
 	return state.olderRequested ? { ...state, olderRequested: false } : state;
+}
+
+export function applyJumpLoaded(state: AppState, action: JumpLoadedAction): AppState {
+	if (
+		state.jumpTarget === undefined ||
+		state.jumpTarget.conversationId !== action.conversationId ||
+		state.jumpTarget.messageId !== action.messageId
+	) {
+		return state;
+	}
+	const { jumpTarget: _dropped, ...base } = state;
+	const merged = dedupeById(action.messages);
+	return {
+		...base,
+		messagesByConversation: {
+			...state.messagesByConversation,
+			[action.conversationId]: merged,
+		},
+		scroll: anchorScroll(merged, action.messageId, 0),
+		olderRequested: false,
+		historyComplete: action.hasMore
+			? withoutKey(state.historyComplete, action.conversationId)
+			: { ...state.historyComplete, [action.conversationId]: true },
+	};
+}
+
+export function clearJump(state: AppState): AppState {
+	if (state.jumpTarget === undefined) {
+		return state;
+	}
+	const { jumpTarget: _dropped, ...rest } = state;
+	return rest;
 }
 
 export function invalidateHistory(state: AppState, conversationId: ConversationId): AppState {

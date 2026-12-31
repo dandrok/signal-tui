@@ -31,6 +31,15 @@ export interface MessageReader {
 		limit?: number,
 	): Promise<readonly Message[]>;
 	/**
+	 * Every cached message from `fromSentAt` onward, oldest first, prefixed by up to
+	 * `contextLimit` older messages so jumping to a historical message opens with context.
+	 */
+	listMessagesFrom(
+		conversationId: ConversationId,
+		fromSentAt: number,
+		contextLimit?: number,
+	): Promise<{ readonly messages: readonly Message[]; readonly hasMore: boolean }>;
+	/**
 	 * Every cached message in a conversation, oldest first. Needed where a page is
 	 * not enough — e.g. acknowledging a backlog with read receipts.
 	 */

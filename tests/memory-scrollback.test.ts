@@ -70,4 +70,19 @@ describe("InMemoryStore scrollback", () => {
 
 		expect(withFiles?.attachments).toHaveLength(1);
 	});
+
+	test("listMessagesFrom loads from sentAt onward with preceding context and exact hasMore", async () => {
+		const store = await seeded(120);
+
+		const mid = await store.listMessagesFrom(CONVERSATION, 1_300, 10);
+		expect(mid.hasMore).toBe(true);
+		expect(mid.messages[0]?.body).toBe("message-20");
+		expect(mid.messages.at(-1)?.body).toBe("message-119");
+		expect(mid.messages).toHaveLength(100);
+
+		const exactStart = await store.listMessagesFrom(CONVERSATION, 1_100, 10);
+		expect(exactStart.hasMore).toBe(false);
+		expect(exactStart.messages[0]?.body).toBe("message-0");
+		expect(exactStart.messages).toHaveLength(120);
+	});
 });

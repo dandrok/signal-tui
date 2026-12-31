@@ -78,6 +78,32 @@ export function readAllMessages(db: Database, conversationId: ConversationId): M
 }
 
 /**
+ * Everything from `fromSentAt` onward plus up to `contextLimit` preceding messages.
+ * Asking for `contextLimit + 1` rows before `fromSentAt` reveals `hasMore` in the
+ * same index scan without a second count query.
+ */
+export function readMessagesFrom(
+	db: Database,
+	conversationId: ConversationId,
+	fromSentAt: number,
+	contextLimit: number,
+): { readonly rows: MessageRow[]; readonly hasMore: boolean } {
+	const safeContext = Math.max(0, contextLimit);
+	const before = readMessagesBefore(db, conversationId, fromSentAt, safeContext + 1);
+	const hasMore = before.length > safeContext;
+	const context = hasMore ? before.slice(before.length - safeContext) : before;
+	const tail = db
+		.query<MessageRow, [string, number]>(
+			`SELECT ${selectMessageColumns}
+			 FROM messages
+			 WHERE conversation_id = ?1 AND sent_at >= ?2 AND is_hidden = 0
+			 ORDER BY sent_at ASC, id ASC`,
+		)
+		.all(conversationId, fromSentAt);
+	return { rows: [...context, ...tail], hasMore };
+}
+
+/**
  * Full-text hits, strongest match first. Deleted rows are filtered here as well as in the
  * view: a body the sender deleted must not be discoverable, and `markMessageDeleted` blanks
  * it only for rows this build wrote.

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AppState } from "../src/app/state";
-import { emptyState, reduce } from "../src/app/state";
+import { emptyState, pointedMessage, reduce } from "../src/app/state";
 import type { Conversation, Message } from "../src/domain/types";
 
 const conversation: Conversation = {
@@ -230,5 +230,20 @@ describe("a reload keeps the history behind it", () => {
 		});
 
 		expect(next.scroll).toBe(0);
+	});
+
+	test("a reload that appends newer messages keeps the pointed historical message fixed", () => {
+		const withHistory = loaded([...olderPage(), ...newestPage()], { scroll: 75 });
+		const pointedBefore = pointedMessage(withHistory);
+		expect(pointedBefore?.body).toBe("message-24");
+
+		const next = reduce(withHistory, {
+			type: "messages-loaded",
+			conversationId: "c1",
+			messages: [...newestPage(), message(100), message(101)],
+		});
+
+		expect(pointedMessage(next)?.id).toBe(pointedBefore?.id);
+		expect(next.scroll).toBe(77);
 	});
 });

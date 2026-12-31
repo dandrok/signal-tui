@@ -1,8 +1,10 @@
 import { openPrompt } from "./open-prompt";
 import { reduceEmoji } from "./reduce-emoji";
 import {
+	applyJumpLoaded,
 	applyMessagesLoaded,
 	applyOlderLoaded,
+	clearJump,
 	invalidateHistory,
 	releaseOlder,
 	requestOlder,
@@ -87,6 +89,10 @@ export function reduce(state: AppState, action: Action): AppState {
 		case "search-moved":
 		case "search-selected":
 			return reduceSearch(state, action);
+		case "jump-loaded":
+			return applyJumpLoaded(state, action);
+		case "jump-failed":
+			return clearJump(state);
 		default:
 			return state;
 	}
