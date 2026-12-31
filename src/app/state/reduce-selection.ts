@@ -1,6 +1,7 @@
 import { sameSelection, selectionOf, textBuffer } from "../../domain/text-edit";
 import type { ConversationId } from "../../domain/types";
 import { FOCUS_ORDER } from "./empty";
+import { withoutJump } from "./history-helpers";
 import { sameEmojiState, syncEmojiState } from "./reduce-emoji";
 import { selectedConversation, selectedIndex } from "./selectors";
 import type { Action, AppState } from "./types";
@@ -13,9 +14,8 @@ import type { Action, AppState } from "./types";
 
 /** Switches the active thread and drops ephemeral state tied to the previous one. */
 function selectThread(state: AppState, selectedId: ConversationId | null): AppState {
-	const { jumpTarget: _dropped, ...rest } = state;
 	return {
-		...rest,
+		...withoutJump(state),
 		selectedId,
 		scroll: 0,
 		replyToId: null,
@@ -93,8 +93,7 @@ export function reduceSelection(state: AppState, action: SelectionAction): AppSt
 			if (next === state.scroll) {
 				return state;
 			}
-			const { jumpTarget: _dropped, ...rest } = state;
-			return { ...rest, scroll: next };
+			return { ...withoutJump(state), scroll: next };
 		}
 		case "draft-changed": {
 			// Only the transient send confirmation is cleared when text changes; cursor moves keep notices.

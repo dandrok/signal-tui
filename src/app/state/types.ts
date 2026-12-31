@@ -181,7 +181,11 @@ export type Action =
 			readonly messages: readonly Message[];
 			readonly hasMore: boolean;
 	  }
-	| { readonly type: "jump-failed" }
+	| {
+			readonly type: "jump-failed";
+			readonly conversationId: ConversationId;
+			readonly messageId: MessageId;
+	  }
 	/**
 	 * Selects a conversation by id, for the one case where the list has not caught up yet: a
 	 * thread created from the `new` prompt is written by the session, and the reload that follows

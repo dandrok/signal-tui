@@ -41,7 +41,7 @@ export function useJumpToMessage(
 				if (cancelled) {
 					return;
 				}
-				dispatch({ type: "jump-failed" });
+				dispatch({ type: "jump-failed", conversationId, messageId });
 				dispatch({
 					type: "notice",
 					notice: { kind: "info", text: `cannot open message: ${describe(error)}` },

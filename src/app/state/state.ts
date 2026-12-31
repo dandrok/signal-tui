@@ -92,7 +92,7 @@ export function reduce(state: AppState, action: Action): AppState {
 		case "jump-loaded":
 			return applyJumpLoaded(state, action);
 		case "jump-failed":
-			return clearJump(state);
+			return clearJump(state, action);
 		default:
 			return state;
 	}

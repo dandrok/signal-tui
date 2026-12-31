@@ -1,5 +1,5 @@
 import { sameSelection, selectionOf, textBuffer } from "../../domain/text-edit";
-import { anchorScroll } from "./reduce-history";
+import { anchorScroll, withoutJump } from "./history-helpers";
 import type { Action, AppState } from "./types";
 
 /**
@@ -24,14 +24,12 @@ type SearchAction = Extract<
 
 export function reduceSearch(state: AppState, action: SearchAction): AppState {
 	switch (action.type) {
-		case "search-opened": {
-			const { jumpTarget: _dropped, ...rest } = state;
+		case "search-opened":
 			return {
-				...rest,
+				...withoutJump(state),
 				focus: "conversations",
 				search: { query: "", results: [], selectedIndex: 0, ran: false },
 			};
-		}
 		case "search-closed":
 			return state.search === null ? state : { ...state, search: null };
 		case "search-changed": {
@@ -95,7 +93,7 @@ export function reduceSearch(state: AppState, action: SearchAction): AppState {
 			// and an index would go stale the moment the list reorders.
 			const known = state.conversations.some((entry) => entry.id === hit.conversationId);
 			const nextSelectedId = known ? hit.conversationId : state.selectedId;
-			const { jumpTarget: _dropped, ...base } = state;
+			const base = withoutJump(state);
 			if (!known || nextSelectedId === null) {
 				return {
 					...base,
